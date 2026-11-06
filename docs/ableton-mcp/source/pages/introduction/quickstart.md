@@ -27,6 +27,19 @@ ableton-mcp resource ableton://set/tracks --json
 ableton-mcp call list_devices --args '{"trackId":"track-0"}' --json
 ```
 
+## Understand the current Set
+
+```bash
+ableton-mcp call get_session_orientation --args '{}' --json
+```
+
+This read reports Set context and the displayed clip's owner without starting
+playback, changing selection or editing the Set. Inspect actual track and clip
+identities; a configured scale is not a detected key. See
+[Set orientation](../guides/session-orientation.md) for evidence limits and
+[Create a playable musical sketch](../guides/musical-sketch.md) when you want
+a guarded creative workflow.
+
 ## Make a change
 
 Every Live mutation is planned first, then executed.

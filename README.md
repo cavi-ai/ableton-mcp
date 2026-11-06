@@ -6,6 +6,25 @@
 
 Local-first Ableton Live control for MCP clients. It has three parts: a Remote Script bridge that runs inside Live, a stdio MCP server, and an `ableton-mcp` CLI. Every change to the Live Set is planned first and runs only with a single-use confirmation.
 
+## First result: understand the open Set
+
+After [installation](#install), check the connection and inspect the currently
+open Set before changing it:
+
+```bash
+ableton-mcp doctor --json
+ableton-mcp call get_session_orientation --args '{}' --json
+```
+
+Read the returned Set identity, tempo, tracks and displayed clip context.
+This orientation read does not start playback, change selection or edit the
+Set. When clip or tonal context is missing, inspect additional parts before
+choosing a key. See [Set orientation](docs/ableton-mcp/source/pages/guides/session-orientation.md).
+
+For a guarded creative workflow, follow [Create a playable musical sketch](docs/ableton-mcp/source/pages/guides/musical-sketch.md)
+in an owned working Set. The guide keeps planning, confirmation and readback
+separate; fixture-mode responses establish client wiring only.
+
 ## Install
 
 Requirements: macOS, Ableton Live 12 (tested with 12.4.6), Node.js 22.13 or newer, and `ffmpeg` for the audio analysis tools.
@@ -75,8 +94,12 @@ It publishes 328 tools, 9 concrete resources, 13 resource templates and 89 promp
 
 ## Documentation
 
-- [Remove a Return effect](docs/ableton-mcp/source/pages/guides/return-removal.md)
+Start with [Set orientation](docs/ableton-mcp/source/pages/guides/session-orientation.md),
+[Create a playable musical sketch](docs/ableton-mcp/source/pages/guides/musical-sketch.md),
+or [Guarded mutations](docs/ableton-mcp/source/pages/guides/guarded-mutations.md).
+Choose a focused guide below for the part you want to change.
 
+- [Remove a Return effect](docs/ableton-mcp/source/pages/guides/return-removal.md)
 - [Overview](docs/ableton-mcp/source/pages/introduction/overview.md), [Installation](docs/ableton-mcp/source/pages/introduction/installation.md), [Quickstart](docs/ableton-mcp/source/pages/introduction/quickstart.md)
 - [Develop a Session scene](docs/ableton-mcp/source/pages/guides/session-scene-development.md)
 - [Remove a Session scene](docs/ableton-mcp/source/pages/guides/session-scene-removal.md)
