@@ -8,15 +8,38 @@ Local-first Ableton Live control for MCP clients. It has three parts: a Remote S
 
 ## First result: understand the open Set
 
-After [installation](#install), check the connection and inspect the currently
-open Set before changing it:
+After [installation](#install), check the connection and read the current Set:
 
 ```bash
 ableton-mcp doctor --json
+ableton-mcp call get_live_state --args '{}' --json
+```
+
+A read-only MCP `get_live_state` check with Live 12.4.7 and server 0.4.0 returned
+these fields:
+
+```json
+{
+  "stateVersion": 1,
+  "tempo": 120,
+  "isPlaying": false,
+  "isDirty": null,
+  "bridgeVersion": "0.3.1"
+}
+```
+
+This is a field projection of that response. Live's application version comes
+from its installed bundle; `bridgeVersion` identifies the bridge, not Live or
+the server package. `isDirty: null` means save state is unavailable; preserve
+the open Set. The check establishes a bridge read of tempo and transport,
+not audio output or musical quality.
+
+For track and displayed-clip context, call:
+
+```bash
 ableton-mcp call get_session_orientation --args '{}' --json
 ```
 
-Read the returned Set identity, tempo, tracks and displayed clip context.
 This orientation read does not start playback, change selection or edit the
 Set. When clip or tonal context is missing, inspect additional parts before
 choosing a key. See [Set orientation](docs/ableton-mcp/source/pages/guides/session-orientation.md).
