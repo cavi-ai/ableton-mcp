@@ -120,6 +120,24 @@ test("save_live_set accepts native menu clean evidence only for an unchanged bri
   }
 });
 
+test("save_live_set reports a Set Live holds without changes as saved when Live disables Save Live Set", async () => {
+  for (const menu of ["clean", "dirty", "other"]) {
+    const live = { stateVersion: 4, setFingerprint: "current", filePath: "/tmp/Song.als", scriptDirectory };
+    const host = { appPathFor: () => "/Live.app", fileInfo: async () => ({ path: "/tmp/Song.als", size: 1000, mtimeMs: 100 }),
+      projectFor: async () => ({ path: "/tmp" }),
+      save: async () => { throw Error("Save Live Set is missing or disabled; Live disables it for a Set without changes or behind a dialog (get_live_dialog_state)"); },
+      observeSaveState: async () => ({ status: menu === "dirty" ? "dirty" : "clean", path: menu === "other" ? "/tmp/Other.als" : "/tmp/Song.als" }) };
+    const service = new ToolService({ bridge: { request: async () => ({ ...live }) }, liveSetHost: host, liveSetSaveTimeoutMs: 0 });
+    const args = { expectedStateVersion: 4, expectedSetFingerprint: "current" }, plan = await service.call("save_live_set", args);
+    const execute = { ...args, dryRun: false, confirmationToken: plan.confirmation.token, planHash: plan.confirmation.planHash };
+    if (menu !== "clean") { await assert.rejects(service.call("save_live_set", execute), /Save Live Set is missing or disabled/, menu); continue; }
+    const result = validateToolResult("save_live_set", await service.call("save_live_set", execute), execute);
+    assert.equal(result.saved, true);
+    assert.equal(result.pendingUserAction, false);
+    assert.deepEqual(result.verification, { basis: "native-save-menu", fileWriteObserved: false });
+  }
+});
+
 test("save_live_set refuses an unnamed Set rather than opening Save As", async () => {
   const service = new ToolService({ bridge: { request: async () => ({ stateVersion: 4,
     setFingerprint: "untitled", filePath: "", scriptDirectory }) },
