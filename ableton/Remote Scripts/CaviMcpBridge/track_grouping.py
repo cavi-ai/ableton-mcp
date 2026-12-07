@@ -172,7 +172,8 @@ def status(song, params, version):
             route = _track_routing(song, member['trackId'], 0)['output']
             original_routing = original_routing and {k: route[k] for k in ('type', 'channel')} == entry['before']['targets'][i]['output']
             preserved = preserved and digest == entry['material'][i] and refs == entry['native'][i]
-            routed = routed and route['type']['name'] == 'Group' and route['channel'] == entry['before']['targets'][i]['output']['channel']
+            routed = (routed and group is not None and route['type']['name'] == str(group.name)
+                      and route['channel'] == entry['before']['targets'][i]['output']['channel'])
             member.update(name=str(target.name), output={k: route[k] for k in ('type', 'channel')}, materialPreserved=digest == entry['material'][i] and refs == entry['native'][i])
         except Exception as failure:
             preserved, routed, original_routing = False, False, False
@@ -289,7 +290,8 @@ def ungroup_source(song, params, version):
     controls = _controls(song, retained, [])
     for track, row in zip(retained, controls):
         for side in ('input', 'output'):
-            if side == 'output' and row['routing'][side]['type']['name'] == 'Group' and _parent(track) is not None:
+            parent = _parent(track)
+            if side == 'output' and parent is not None and row['routing'][side]['type']['name'] == str(parent.name):
                 continue
             if str(group.name) in (row['routing'][side]['type']['id'], row['routing'][side]['type']['name']):
                 raise ValueError('resolve track routes referring to this Group before ungrouping')
@@ -304,11 +306,13 @@ def ungroup_source(song, params, version):
         native.append(refs)
         route = _track_routing(song, f'track-{i}', 0)['output']
         expected_output = {k: route[k] for k in ('type', 'channel')}
-        if _parent(track) == group and route['type']['name'] == 'Group' and _parent(group) is None:
+        # Live names a child's route to its Group after that Group; a promoted child feeds Main or the enclosing Group.
+        if _parent(track) == group and route['type']['name'] == str(group.name):
+            outer = _parent(group)
             main = [r for r in route['availableTypes'] if r['name'] == 'Main']
-            if len(main) != 1 or route['channel']['name'] != '':
+            if outer is None and (len(main) != 1 or route['channel']['name'] != ''):
                 raise ValueError('native Main destination unavailable for a promoted Group child')
-            expected_output = {'type': main[0], 'channel': route['channel']}
+            expected_output = {'type': main[0] if outer is None else _routing_option(str(outer.name)), 'channel': route['channel']}
         members.append({'sourceTrackId': f'track-{i}', 'name': str(track.name), 'contentSha256': digest,
                         'directChild': _parent(track) == group, 'expectedOutput': expected_output})
     group_material, group_refs = _material(song, group, budget)
