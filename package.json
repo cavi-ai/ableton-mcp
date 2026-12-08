@@ -152,7 +152,7 @@
     "node": ">=26"
   },
   "dependencies": {
-    "@cavi-ai/mcp-core": "github:cavi-ai/mcp-core#main",
+    "@cavi-ai/mcp-core": "git+https://github.com/cavi-ai/mcp-core.git#main",
     "ajv": "8.20.0",
     "fast-xml-parser": "5.12.1",
     "midi-file": "1.2.4"
