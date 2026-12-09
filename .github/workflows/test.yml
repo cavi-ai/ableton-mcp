@@ -24,7 +24,21 @@ jobs:
           cache: npm
       - name: Install FFmpeg and ImageMagick
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg imagemagick
-      - run: npm ci
+      - name: Check out the shared MCP dependency
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/mcp-core
+          ref: main
+          fetch-depth: 0
+          path: .ci/mcp-core
+          persist-credentials: false
+      - name: Install locked dependencies
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: url.file://${{ github.workspace }}/.ci/mcp-core.insteadOf
+          GIT_CONFIG_VALUE_0: ${{ github.server_url }}/${{ github.repository_owner }}/mcp-core.git
+        # These suites use runtime dependencies. The separate eval CLI downloads a release binary.
+        run: npm ci --omit=dev
       - run: npm run test:pipeline
       - run: npm run test:mcp
       - run: python3 -m unittest discover -s 'ableton/Remote Scripts/CaviMcpBridge/tests'

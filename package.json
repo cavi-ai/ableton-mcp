@@ -16,13 +16,10 @@
   ],
   "license": "MIT",
   "author": "CAVI AI",
-  "homepage": "https://github.com/cavi-ai/ableton-mcp#readme",
+  "homepage": "https://cavi-ai.xyz/products/ableton-mcp/",
   "bugs": {
-    "url": "https://github.com/cavi-ai/ableton-mcp/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/cavi-ai/ableton-mcp.git"
+    "url": "https://cavi-ai.xyz/about/",
+    "email": "zigzagzig@agentmail.to"
   },
   "type": "module",
   "bin": {
