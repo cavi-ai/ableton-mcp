@@ -14,9 +14,8 @@ jobs:
   publish:
     permissions:
       contents: read
-      # npm exchanges this OIDC token for a short-lived publish credential; no npm token is stored.
-      id-token: write
-    runs-on: macos-latest
+    # The package tests need macOS; the host provides ImageMagick and FFmpeg.
+    runs-on: macos-arm64
     steps:
       - name: Check out release source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,17 +23,20 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      # Node 26.13.0 bundles npm 11.20.0; trusted publishing needs npm 11.5.1 or newer.
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26.13.0
           registry-url: https://registry.npmjs.org
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.12"
+          enable-cache: false
+
+      - name: Set up Python
+        run: |
+          uv venv --seed --python 3.12 "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Resolve release version
         id: release
@@ -57,16 +59,35 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Check out the shared MCP dependency
+        if: steps.release.outputs.publish == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/mcp-core
+          ref: main
+          fetch-depth: 0
+          path: .ci/mcp-core
+          persist-credentials: false
+
       - name: Test and pack package
         if: steps.release.outputs.publish == 'true'
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: url.file://${{ github.workspace }}/.ci/mcp-core.insteadOf
+          GIT_CONFIG_VALUE_0: ${{ github.server_url }}/${{ github.repository_owner }}/mcp-core.git
         run: |
-          brew install imagemagick ffmpeg
+          command -v magick ffmpeg
           npm ci
           npm test
           npm run verify:package -- "$RUNNER_TEMP/ableton-mcp.tgz"
 
-      # The trusted publisher for @cavi-ai/ableton-mcp on npmjs.com names this repository and the
-      # workflow filename publish-npm.yml; renaming this file stops publishing until it is updated.
       - name: Publish
         if: steps.release.outputs.publish == 'true'
-        run: npm publish "$RUNNER_TEMP/ableton-mcp.tgz" --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "::error::NPM_TOKEN is required"
+            exit 1
+          fi
+          npm publish "$RUNNER_TEMP/ableton-mcp.tgz" --access public
