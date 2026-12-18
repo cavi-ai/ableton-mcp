@@ -49,6 +49,8 @@ function run(argv){
   function press(e,timeout){if(value(e,"AXEnabled")!==true)throw Error("Native control is disabled");if(timeout)$.AXUIElementSetMessagingTimeout(e,timeout);return $.AXUIElementPerformAction(e,$("AXPress"));}
   // AXWindows can omit Live's dialogs; its focused window stays readable.
   function allWindows(){var list=windows(),focused=read(app,"AXFocusedWindow");if(focused&&!list.some(function(w){return $.CFEqual(w,focused);}))list.push(focused);return list;}
+  // Live's minimized Set window reports subrole AXDialog; a minimized window is never a dialog.
+  function dialogWindow(w){return value(w,"AXMinimized")!==true&&(value(w,"AXSubrole")==="AXDialog"||value(w,"AXModal")===true);}
   function sheetsOf(w){var list=items(read(w,"AXSheets"));children(w).forEach(function(c){if(value(c,"AXRole")==="AXSheet"&&!list.some(function(s){return $.CFEqual(s,c);}))list.push(c);});return list;}
   function onscreenWindow(id){return ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1,0))).some(function(item){return item.kCGWindowOwnerPID===input.pid&&item.kCGWindowNumber===id;});}
   function cgWindowId(title){
@@ -114,7 +116,7 @@ function run(argv){
     var found=[];
     allWindows().forEach(function(w){
       var title=value(w,"AXTitle");title=typeof title==="string"?title:null;
-      if(value(w,"AXSubrole")==="AXDialog"||value(w,"AXModal")===true)found.push({element:w,info:describe(w)});
+      if(dialogWindow(w))found.push({element:w,info:describe(w)});
       sheetsOf(w).forEach(function(s){found.push({element:s,info:describe(s,title)});});
     });
     // The window list and the focused window can both report one window; a shared window id is one dialog.
@@ -158,7 +160,7 @@ function run(argv){
   if(input.action==="status"){
     // A rendering Live can refuse reads; that observation is incomplete, never complete.
     try{
-      var all=allWindows(),blocked=all.some(function(w){return value(w,"AXSubrole")==="AXDialog"||value(w,"AXModal")===true||sheetsOf(w).length>0;});
+      var all=allWindows(),blocked=all.some(function(w){return dialogWindow(w)||sheetsOf(w).length>0;});
       return JSON.stringify({uiComplete:!blocked&&documentWindow(all)});
     }catch(error){return JSON.stringify({uiComplete:false,observationError:String(error.message||error)});}
   }
@@ -277,7 +279,7 @@ function run(argv){
   if(input.action==="cancel"&&!exportOpen()){
     var onscreen=ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1,0)));
     var remaining=allWindows();
-    if(!documentWindow(remaining)||remaining.some(function(w){return value(w,"AXSubrole")==="AXDialog"||value(w,"AXModal")===true||items(read(w,"AXSheets")).length>0;})||openSavePanels().panels.length||onscreen.some(function(w){return w.kCGWindowOwnerPID===input.pid&&w.kCGWindowNumber===input.windowId;}))throw Error("Export dialog closure is unverified");
+    if(!documentWindow(remaining)||remaining.some(function(w){return dialogWindow(w)||items(read(w,"AXSheets")).length>0;})||openSavePanels().panels.length||onscreen.some(function(w){return w.kCGWindowOwnerPID===input.pid&&w.kCGWindowNumber===input.windowId;}))throw Error("Export dialog closure is unverified");
     return JSON.stringify({cancelled:true,alreadyClosed:true});
   }
   window=namedWindow("Export Audio/Video");cache();

@@ -29,6 +29,19 @@ function run(argv) {
     var app = front(), windows = shown();
     return { raised: !!(app && app.pid === input.pid && windows.length), frontmost: app, windowIds: windows };
   }
+  // Activation leaves a minimized Live window in the Dock, so Live with no window on screen has its windows restored.
+  function restore() {
+    try {
+      var found = events.applicationProcesses.whose({ unixId: input.pid })();
+      if (found.length !== 1) return;
+      found[0].windows().forEach(function (window) {
+        var minimized = window.attributes.byName("AXMinimized");
+        if (minimized.value() === true) minimized.value = false;
+      });
+    } catch (error) {
+      throw Error("Could not restore Live's minimized window through System Events: " + error.message);
+    }
+  }
   var observed = state(), previous = observed.frontmost, activations = 0;
   // Address the activate Apple Event to the confirmed PID. This keeps the Space switch
   // without resolving the bundle again or launching Live if that process exits.
@@ -36,6 +49,7 @@ function run(argv) {
     var target = $.NSAppleEventDescriptor.descriptorWithProcessIdentifier(input.pid);
     for (var attempt = 0; attempt < 2 && !observed.raised; attempt++) {
       requireLive();
+      if (!observed.windowIds.length) restore();
       var event = $.NSAppleEventDescriptor.appleEventWithEventClassEventIDTargetDescriptorReturnIDTransactionID(
         0x6d697363, 0x61637476, target, -1, 0); // 'misc' / 'actv'
       var failure = Ref();

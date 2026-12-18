@@ -3169,6 +3169,16 @@ export class ToolService {
       ...(!raised ? { limitation: "Live was activated but is not frontmost with a window on screen. Plan raise_live again before retrying." } : {}) };
   }
 
+  // Live's menus show its document clean: Save Live Set disabled while Save As stays enabled. The bridge state
+  // read right after brackets that evidence, so a changed document identity or topology cannot certify a save.
+  async #nativeCleanState(appPath, path) {
+    if (!this.liveSetHost.observeSaveState) return null;
+    try {
+      const native = await this.liveSetHost.observeSaveState(appPath, { signal: requestSignal() });
+      return native.status === "clean" && native.path === path ? await this.bridge.request("get_live_state", {}) : null;
+    } catch { requestSignal()?.throwIfAborted(); /* An optional observation cannot establish clean state. */ return null; }
+  }
+
   async #saveLiveSet(args) {
     if (args.path !== undefined) return this.#saveLiveSetAs(args);
     const before = await this.#liveSetState(args);
@@ -3186,12 +3196,19 @@ export class ToolService {
     if (currentFile.mtimeMs !== file.mtimeMs || currentFile.size !== file.size)
       throw new Error("current Live Set or on-disk file changed; re-observe before saving");
     this.#consumeConfirmation(plan, args);
-    await this.liveSetHost.save(appPath);
+    const sameSet = live => live?.filePath === file.path && live.setFingerprint === before.setFingerprint && live.stateVersion === before.stateVersion;
+    const menuEligible = live => sameSet(live) && (live.isDirty === null || live.isDirty === undefined);
+    try { await this.liveSetHost.save(appPath); }
+    catch (error) {
+      requestSignal()?.throwIfAborted();
+      // Live disables Save Live Set for a Set with no unsaved changes: that Set is already saved, nothing was pressed.
+      if (!menuEligible(current) || !menuEligible(await this.#nativeCleanState(appPath, file.path))) throw error;
+      return { dryRun: false, requested: plan, saved: true, pendingUserAction: false, after: currentFile,
+        verification: { basis: "native-save-menu", fileWriteObserved: false } };
+    }
     let after = currentFile;
     let observed = null;
     let menuClean = false, menuChecked = false, settled = null;
-    const sameSet = live => live?.filePath === file.path && live.setFingerprint === before.setFingerprint && live.stateVersion === before.stateVersion;
-    const menuEligible = live => sameSet(live) && (live.isDirty === null || live.isDirty === undefined);
     const deadline = Date.now() + this.liveSetSaveTimeoutMs;
     do {
       requestSignal()?.throwIfAborted();
@@ -3202,16 +3219,10 @@ export class ToolService {
       if (after.mtimeMs !== file.mtimeMs || after.size !== file.size || clean) break;
       if (!menuChecked && menuEligible(observed) && this.liveSetHost.observeSaveState) {
         menuChecked = true;
-        try {
-          const native = await this.liveSetHost.observeSaveState(appPath, { signal: requestSignal() });
-          if (native.status === "clean" && native.path === file.path) {
-            // Bracket UI evidence with bridge identity; a changed observed
-            // document identity or topology must not certify this save.
-            observed = await this.bridge.request("get_live_state", {});
-            menuClean = menuEligible(observed);
-            if (menuClean) { after = await this.liveSetHost.fileInfo(file.path);break; }
-          }
-        } catch { requestSignal()?.throwIfAborted(); /* An optional observation cannot establish clean state. */ }
+        const live = await this.#nativeCleanState(appPath, file.path);
+        if (live) observed = live;
+        menuClean = menuEligible(live);
+        if (menuClean) { after = await this.liveSetHost.fileInfo(file.path);break; }
       }
       settled = await this.#settleSavePrompt();
       if (settled) break;
