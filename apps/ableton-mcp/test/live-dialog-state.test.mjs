@@ -40,6 +40,8 @@ function nativeLive(scene){
   if(scene==="export"||scene==="exportTwice")windows=[exporting,standard];
   else if(scene==="idle")windows=[standard];
   else if(savePromptTexts[scene])showPrompt(scene);
+  // Minimized to the Dock, Live's Set window reports subrole AXDialog.
+  else if(scene==="minimized"){Object.assign(standard,{AXSubrole:"AXDialog",AXMinimized:true});windows=[standard];}
   else{standard.AXSheets=array([sheet]);standard.AXChildren=array([sheet]);windows=[standard];}
   const app={get AXWindows(){return array(windows);},get AXFocusedWindow(){return scene==="exportTwice"?focusedCopy:undefined;}};
   const native=Object.assign(value=>value,{
@@ -169,6 +171,12 @@ test("a leftover Export Audio/Video dialog is identified and cancelled without a
   const result=validateToolResult("cancel_live_export_dialog",await service.call("cancel_live_export_dialog",execute),execute);
   assert.equal(result.cancelled,true);assert.equal(result.blocked,false);assert.equal(result.operationOutcome.status,"applied");
   assert.deepEqual((await service.call("get_live_dialog_state",{})).dialogs,[]);
+});
+
+test("Live's minimized Set window is not a dialog",async t=>{
+  const {service}=await serviceFor(t,"minimized");
+  const state=validateToolResult("get_live_dialog_state",await service.call("get_live_dialog_state",{}),{});
+  assert.equal(state.blocked,false);assert.deepEqual(state.dialogs,[]);
 });
 
 test("a save-changes sheet is refused with its identity and left unanswered",async t=>{

@@ -11,7 +11,7 @@ const appPath = "/Applications/Ableton Live 12 Suite.app";
 const editor = { pid: 7, name: "Editor", bundleIdentifier: "com.example.editor" };
 const live = { pid: 42, name: "Live", bundleIdentifier: "com.ableton.live" };
 
-function desktop({ path = appPath, front = 7, shown = false, raises = true, systemEventsDenied = false } = {}) {
+function desktop({ path = appPath, front = 7, shown = false, raises = true, systemEventsDenied = false, minimized = false } = {}) {
   const activated = [];
   function activate(target) {
     activated.push(target);
@@ -19,8 +19,12 @@ function desktop({ path = appPath, front = 7, shown = false, raises = true, syst
   }
   const systemProcess = pid => pid === 42 ? { unixId: () => 42, name: () => "Live", bundleIdentifier: () => "com.ableton.live" }
     : { unixId: () => 7, name: () => "Editor", bundleIdentifier: () => "com.example.editor" };
+  // System Events' AXMinimized attribute reads with value() and writes by assignment.
+  const minimizedAttribute = { get value() { return () => minimized; }, set value(next) { minimized = next; } };
+  const setWindow = { attributes: { byName: name => { assert.equal(name, "AXMinimized"); return minimizedAttribute; } } };
   const events = { applicationProcesses: { whose: query => () => {
     if (systemEventsDenied) throw new Error("Not authorized to send Apple events.");
+    if (query.unixId === 42) return [{ windows: () => [setWindow] }];
     return query.frontmost === true ? [systemProcess(front)] : [];
   } } };
   const native = Object.assign(value => value, {
@@ -39,14 +43,23 @@ function desktop({ path = appPath, front = 7, shown = false, raises = true, syst
     },
     // A polling script's NSWorkspace keeps the app it read first.
     NSWorkspace: { sharedWorkspace: { frontmostApplication: { processIdentifier: 7, localizedName: "Editor", bundleIdentifier: "com.example.editor" } } },
-    CGWindowListCopyWindowInfo: () => shown ? [{ kCGWindowOwnerPID: 42, kCGWindowNumber: 212685, kCGWindowLayer: 0, kCGWindowIsOnscreen: true }] : []
+    CGWindowListCopyWindowInfo: () => shown && !minimized ? [{ kCGWindowOwnerPID: 42, kCGWindowNumber: 212685, kCGWindowLayer: 0, kCGWindowIsOnscreen: true }] : []
   });
   const run = vm.runInNewContext(`${source}\nrun`, { $: native, delay() {},
     Application: name => { assert.equal(name, "System Events"); return events; },
     Ref: () => [],
     ObjC: { import() {}, unwrap: value => value, deepUnwrap: value => value, castRefToObject: value => value } });
-  return { activated, execute: input => JSON.parse(run([JSON.stringify({ pid: 42, appPath, ...input })])) };
+  return { activated, minimized: () => minimized, execute: input => JSON.parse(run([JSON.stringify({ pid: 42, appPath, ...input })])) };
 }
+
+test("raising restores a minimized Live window that activation leaves in the Dock, and observe leaves it minimized", () => {
+  const observed = desktop({ minimized: true });
+  assert.equal(observed.execute({ action: "observe" }).raised, false);
+  assert.equal(observed.minimized(), true);
+  const docked = desktop({ minimized: true });
+  assert.deepEqual(docked.execute({}), { raised: true, activations: 1, previous: editor, frontmost: live, windowIds: [212685] });
+  assert.equal(docked.minimized(), false);
+});
 
 test("raising activates the exact Live app once and verifies it is frontmost with a window on screen", () => {
   const behind = desktop();

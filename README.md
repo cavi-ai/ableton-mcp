@@ -2,7 +2,7 @@
 
 **Make it. Make it yours.**
 
-![Make it. Make it yours. A rabbit producer and octopus co-producer debate a very large cowbell.](assets/ableton-mcp-hero.png)
+![Make it. Make it yours. A rabbit producer and octopus co-producer debate a very large cowbell.](https://cavi-ai.xyz/docs-assets/ableton-mcp/ed13293bf1111f20aa6ec9429d49aba98a1c84c5/assets/ableton-mcp-hero.png)
 
 [![npm version](https://img.shields.io/npm/v/@cavi-ai/ableton-mcp)](https://www.npmjs.com/package/@cavi-ai/ableton-mcp) [![npm weekly downloads](https://img.shields.io/npm/dw/@cavi-ai/ableton-mcp?label=npm%20downloads%2Fweek)](https://www.npmjs.com/package/@cavi-ai/ableton-mcp) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -68,7 +68,7 @@ Explore a [musical sketch](docs/ableton-mcp/source/pages/guides/musical-sketch.m
 - [NKS preset catalog](docs/ableton-mcp/source/pages/guides/preset-catalog.md) and [artwork](docs/ableton-mcp/source/pages/guides/artwork.md)
 - [Tools](docs/ableton-mcp/source/pages/reference/tools.md), [CLI](docs/ableton-mcp/source/pages/reference/cli.md) and [configuration](docs/ableton-mcp/source/pages/reference/configuration.md)
 - [Guarded mutations](docs/ableton-mcp/source/pages/guides/guarded-mutations.md), [security model](docs/ableton-mcp/source/pages/security/model.md) and [security reporting](SECURITY.md)
-- [Troubleshooting](docs/ableton-mcp/source/pages/guides/troubleshooting.md), [contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md) and [releases](https://github.com/cavi-ai/ableton-mcp/releases)
+- [Troubleshooting](docs/ableton-mcp/source/pages/guides/troubleshooting.md), [contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md) and [npm releases](https://www.npmjs.com/package/@cavi-ai/ableton-mcp?activeTab=versions)
 
 ## License
 
