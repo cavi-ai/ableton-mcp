@@ -156,6 +156,6 @@
   },
   "devDependencies": {
     "@cavi-ai/mcp-eval": "0.9.0",
-    "ws": "8.23.0"
+    "ws": "8.23.1"
   }
 }
