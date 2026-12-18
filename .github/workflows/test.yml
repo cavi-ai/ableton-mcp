@@ -1,23 +1,42 @@
 name: test
 
 on:
+  push:
+    branches: [main]
   pull_request:
-    paths-ignore: ["docs/**", "**/*.md"]
 
 permissions:
   contents: read
 
-concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  merged-pr:
+    # A main push whose exact tree passed this workflow on its merged pull request skips the suite.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.pr.outputs.tested }}
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].head.sha // empty' || true)
+          [ -n "$head" ] || exit 0
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq .commit.tree.sha || true)
+          [ -n "$tree" ] && [ "$tree" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/$head" --jq .commit.tree.sha || true)" ] || exit 0
+          workflow=${GITHUB_WORKFLOW_REF#"$GITHUB_REPOSITORY/"}
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=pull_request&status=success&head_sha=$head" --jq "[.workflow_runs[] | select(.path == \"${workflow%@*}\")] | length" || echo 0)
+          if [ "$passed" -gt 0 ]; then echo "tested=true" >> "$GITHUB_OUTPUT"; fi
+
   test:
-    runs-on: linux-x64
-    timeout-minutes: 15
-    env:
-      IMAGEMAGICK_VERSION: 7.1.2-36
-      IMAGEMAGICK_SHA256: 72c8dd0268f824f621e1628737b79d8e80bc63a5d46a69950dabb13c5de80c91
+    needs: [merged-pr]
+    if: ${{ !failure() && !cancelled() && needs.merged-pr.outputs.tested != 'true' }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,41 +45,11 @@ jobs:
         with:
           node-version: "26"
           cache: npm
-      - name: Install FFmpeg and the OpenMP runtime
-        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg libgomp1
-      - name: Cache the ImageMagick archive
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          path: ~/.cache/ableton-ci/imagemagick.tar.xz
-          key: imagemagick-linux-x64-${{ env.IMAGEMAGICK_SHA256 }}
-      - name: Install ImageMagick 7
-        run: |
-          archive="$HOME/.cache/ableton-ci/imagemagick.tar.xz"
-          if [ ! -f "$archive" ]; then
-            mkdir -p "$(dirname "$archive")"
-            curl -fsSL --retry 3 -o "$archive" \
-              "https://github.com/ImageMagick/ImageMagick/releases/download/$IMAGEMAGICK_VERSION/ImageMagick-$IMAGEMAGICK_VERSION-portable-Q16-HDRI-linux-x64.tar.xz"
-          fi
-          echo "$IMAGEMAGICK_SHA256  $archive" | sha256sum --check
-          mkdir -p "$RUNNER_TEMP/imagemagick"
-          tar -xJf "$archive" --strip-components=1 -C "$RUNNER_TEMP/imagemagick"
-          echo "MAGICK_HOME=$RUNNER_TEMP/imagemagick" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/imagemagick/bin" >> "$GITHUB_PATH"
-      - name: Check out the shared MCP dependency
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ github.repository_owner }}/mcp-core
-          ref: main
-          fetch-depth: 0
-          path: .ci/mcp-core
-          persist-credentials: false
-      - name: Install locked dependencies
-        env:
-          GIT_CONFIG_COUNT: '1'
-          GIT_CONFIG_KEY_0: url.file://${{ github.workspace }}/.ci/mcp-core.insteadOf
-          GIT_CONFIG_VALUE_0: https://github.com/${{ github.repository_owner }}/mcp-core.git
-        # These suites use runtime dependencies. The separate eval CLI downloads a release binary.
-        run: npm ci --omit=dev
-      - run: npm run test:pipeline
-      - run: npm run test:mcp
-      - run: python3 -m unittest discover -s 'ableton/Remote Scripts/CaviMcpBridge/tests'
+          python-version: "3.12"
+      - run: brew install imagemagick ffmpeg
+      - run: npm ci
+      - run: npm test
+      - run: npm run eval:core
+      - run: npm run verify:package
