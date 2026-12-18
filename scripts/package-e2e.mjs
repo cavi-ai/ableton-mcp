@@ -36,7 +36,7 @@ const sourceLock = JSON.parse(readFileSync(path.join(repoRoot, "package-lock.jso
 const coreLockPath = "node_modules/@cavi-ai/mcp-core";
 const coreSha = sourceLock.packages[coreLockPath]?.resolved?.split("#").at(-1);
 assert.match(coreSha ?? "", /^[0-9a-f]{40}$/u, "the source lockfile must resolve mcp-core to a commit");
-const coreSpec = `git+https://github.com/cavi-ai/mcp-core.git#${coreSha}`;
+const coreSpec = `git+https://git.cavi-ai.xyz/cavi-ai/mcp-core.git#${coreSha}`;
 
 // Preserve the source manifest for lockfile updates and pin core in the publishable package.
 const [{ filename: sourceArchive }] = JSON.parse(npm(["pack", "--json", "--pack-destination", work], repoRoot));

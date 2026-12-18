@@ -74,7 +74,7 @@ jobs:
         env:
           GIT_CONFIG_COUNT: '1'
           GIT_CONFIG_KEY_0: url.file://${{ github.workspace }}/.ci/mcp-core.insteadOf
-          GIT_CONFIG_VALUE_0: ${{ github.server_url }}/${{ github.repository_owner }}/mcp-core.git
+          GIT_CONFIG_VALUE_0: https://git.cavi-ai.xyz/${{ github.repository_owner }}/mcp-core.git
         run: |
           command -v magick ffmpeg
           npm ci
