@@ -18,7 +18,7 @@ npm install -g @cavi-ai/ableton-mcp
 This installs the `ableton-mcp` command. To run from a source checkout instead, use `npm run cli --` in place of `ableton-mcp`:
 
 ```bash
-git clone https://git.cavi-ai.xyz/cavi-ai/ableton-mcp.git
+git clone https://github.com/cavi-ai/ableton-mcp.git
 cd ableton-mcp
 npm ci
 ```
