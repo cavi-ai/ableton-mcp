@@ -31,7 +31,8 @@ class GroupingTests(unittest.TestCase):
 
     def group(self, extra=False):
         group = Track()
-        group.name, group.is_foldable, group.is_grouped = 'Group', True, False
+        # Live names a new Group by its position and routes each member to it by that name.
+        group.name, group.is_foldable, group.is_grouped = '1-Group', True, False
         group.can_be_armed, group.fold_state = False, 0
         group.devices, group.clip_slots = [], [ClipSlot(False), ClipSlot(False)]
         group.has_midi_input, group.has_audio_input = False, True
@@ -40,9 +41,9 @@ class GroupingTests(unittest.TestCase):
         self.song.tracks.insert(0, group)
         for t in members:
             t.is_grouped, t.group_track = True, group
-            t.current_output_routing = 'Group'
+            t.current_output_routing = group.name
             t.current_output_sub_routing = ''
-            t.available_output_routing_types = ['Main', 'Group']
+            t.available_output_routing_types = ['Main', group.name]
         return group
 
     def test_plan_is_inert_and_retained_handle_resolves_actual_group_and_shifted_members(self):
