@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {ToolService} from "../src/tool-service.mjs";
 import {validateToolArguments} from "../src/tool-validation.mjs";
 import {createRouter} from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 test("dB level changes bind native context and use single-use confirmation",async()=>{
   let value=0.75,writes=0;
@@ -27,8 +28,8 @@ test("dB level contract rejects unsupported inputs",()=>{
 test("dB level tool is callable in all and excluded from core",async()=>{
   const calls=[],service={call:async(name,args)=>{calls.push({name,args});return plannedResult();}};
   const all=createRouter(service),core=createRouter(service,{toolProfile:"core"});
-  assert.ok((await all({id:1,method:"tools/list"})).result.tools.some(t=>t.name==="set_track_volume_db"));
-  assert.ok(!(await core({id:2,method:"tools/list"})).result.tools.some(t=>t.name==="set_track_volume_db"));
+  assert.ok((await listedTools(all)).some(t=>t.name==="set_track_volume_db"));
+  assert.ok(!(await listedTools(core)).some(t=>t.name==="set_track_volume_db"));
   const args={trackId:"track-0",volumeDb:-12,expectedStateVersion:3};
   assert.equal((await all({id:3,method:"tools/call",params:{name:"set_track_volume_db",arguments:args}})).result.structuredContent.dryRun,true);
   assert.equal((await core({id:4,method:"tools/call",params:{name:"set_track_volume_db",arguments:args}})).error.code,-32601);

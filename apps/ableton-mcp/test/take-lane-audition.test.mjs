@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 function fixture(){
  const source={stateVersion:4,trackId:'track-0',identityToken:'native-a',supported:true,takePromotionSupported:false,
   filePath:'/set.als',setName:'set',scriptDirectory:'/app/Contents/App-Resources/MIDI Remote Scripts/CaviMcpBridge',
@@ -61,7 +62,7 @@ test('post-action source changes report unverified selection and preserve the ob
  assert.equal(result.selectionVerified,false);assert.equal(result.contextUnchanged,false);assert.equal(f.ui.lanes[0].audition,true);assert.equal(f.calls.length,2);
 });
 test('audition controls are available in all profile with read-only context',async()=>{
- const f=fixture(),router=createRouter(f.service),tools=(await router({id:1,method:'tools/list'})).result.tools;
+ const f=fixture(),router=createRouter(f.service),tools=(await listedTools(router));
  assert.equal(tools.find(t=>t.name==='get_take_lane_audition_context').annotations.readOnlyHint,true);
  assert.equal(tools.find(t=>t.name==='select_take_lane_audition').annotations.readOnlyHint,false);
 });

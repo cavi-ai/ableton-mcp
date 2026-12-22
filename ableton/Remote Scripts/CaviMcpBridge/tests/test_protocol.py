@@ -16,6 +16,20 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual([message["id"] for message in messages], ["1", "2"])
         self.assertEqual(remainder, b"")
 
+    def test_oversized_frame_is_rejected(self):
+        previous = os.environ.get("ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES")
+        os.environ["ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES"] = "32"
+        try:
+            with self.assertRaises(ValueError):
+                decode_lines(b"x" * 33)
+            with self.assertRaises(ValueError):
+                decode_lines(b"x" * 33 + b"\n")
+        finally:
+            if previous is None:
+                os.environ.pop("ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES", None)
+            else:
+                os.environ["ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES"] = previous
+
 
 if __name__ == "__main__":
     unittest.main()

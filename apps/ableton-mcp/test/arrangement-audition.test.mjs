@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {ToolService} from "../src/tool-service.mjs";
 import {createRouter} from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackIds:["track-0"],startBeats:8,endBeats:16,expectedStateVersion:4};
 function fixture(){
@@ -33,7 +34,7 @@ test("manual context changes and bridge reload invalidate audition confirmation 
 });
 test("audition is advertised only in all and rejects invalid range and track scope",async()=>{
   const {service,writes}=fixture(),all=createRouter(service),core=createRouter(service,{toolProfile:"core"});
-  const tool=(await all({id:1,method:"tools/list"})).result.tools.find(t=>t.name==="audition_arrangement_passage");
+  const tool=(await listedTools(all)).find(t=>t.name==="audition_arrangement_passage");
   assert.equal(tool.annotations.readOnlyHint,false);
   assert.equal((await core({id:2,method:"tools/call",params:{name:tool.name,arguments:args}})).error.code,-32601);
   for(const invalid of [{trackIds:[]},{trackIds:["track-0","track-0"]},{trackIds:["master"]},{endBeats:8},{startBeats:-1},{endBeats:1000}])

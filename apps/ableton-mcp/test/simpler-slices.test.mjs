@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 const target={trackId:'track-0',deviceId:'track-0:device-0'};
 function fixture(){
   const before={stateVersion:4,setFingerprint:'set-a',identityToken:'sample-a',...target,
@@ -59,7 +60,7 @@ test('mismatched native source, slice list or playback controls are never report
 test('omitted slice playback preserves the observed choice and the tool is all-profile only',async()=>{
   const {service,args}=fixture(),input={...args,slicingPlaybackMode:undefined};
   assert.equal((await service.call('set_simpler_manual_slices',input)).plan.slicingPlaybackMode,0);
-  const router=createRouter(service),core=createRouter(service,{toolProfile:'core'}),tools=(await router({id:1,method:'tools/list'})).result.tools;
+  const router=createRouter(service),core=createRouter(service,{toolProfile:'core'}),tools=(await listedTools(router));
   assert.equal(tools.find(t=>t.name==='set_simpler_manual_slices').annotations.destructiveHint,true);
   assert.equal((await core({id:2,method:'tools/call',params:{name:'set_simpler_manual_slices',arguments:{}}})).error.code,-32601);
 });

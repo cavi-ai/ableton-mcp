@@ -6,6 +6,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { discoverExamples } from "../src/discovery-examples.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function service({ available = true, mismatched = false, serial = false,
   prefixEmpty = false, arrangementOnly = false, sourcePath = null, sourceVersion = 7 } = {}) {
@@ -41,7 +42,7 @@ function service({ available = true, mismatched = false, serial = false,
 }
 
 test("discovery supplies observed, paired target examples without changing defaults", async () => {
-  const tools = (await createRouter(service())({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service())));
   const properties = name => tools.find(tool => tool.name === name).inputSchema.properties;
   assert.deepEqual(properties("get_track_mixer").trackId.examples, ["track-2"]);
   assert.deepEqual(properties("get_preset").presetId.examples, ["catalog:observed"]);
@@ -60,7 +61,7 @@ test("discovery finds populated Session clips after empty tracks and exposes a v
   t.after(() => rm(directory, { recursive: true, force: true }));
   const sourcePath = join(directory, "source.wav");
   await writeFile(sourcePath, "loaded source fixture");
-  const tools = (await createRouter(service({ prefixEmpty: true, sourcePath }))({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service({ prefixEmpty: true, sourcePath }))));
   const properties = name => tools.find(tool => tool.name === name).inputSchema.properties;
   assert.deepEqual(properties("get_midi_clip_notes_extended").trackId.examples, ["track-2"]);
   assert.deepEqual(properties("get_midi_clip_notes_extended").clipId.examples, ["track-2:clip-3"]);
@@ -107,7 +108,7 @@ test("a failed batch falls back to independent reads without losing valid clip e
 });
 
 test("unavailable Live does not block discovery or invent target examples", async () => {
-  const tools = (await createRouter(service({ available: false }))({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service({ available: false }))));
   assert.ok(tools.length > 0);
   const properties = tools.find(tool => tool.name === "get_track_mixer").inputSchema.properties;
   assert.equal(properties.trackId.examples, undefined);
@@ -116,13 +117,13 @@ test("unavailable Live does not block discovery or invent target examples", asyn
 });
 
 test("discovery rejects a device readback from a different owner", async () => {
-  const tools = (await createRouter(service({ mismatched: true }))({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service({ mismatched: true }))));
   assert.equal(tools.find(tool => tool.name === "list_device_parameters").inputSchema.properties.deviceId.examples,
     undefined);
 });
 
 test("discovery respects a bridge that accepts one connection at a time", async () => {
-  const tools = (await createRouter(service({ serial: true }))({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service({ serial: true }))));
   const properties = name => tools.find(tool => tool.name === name).inputSchema.properties;
   assert.deepEqual(properties("list_device_parameters").deviceId.examples, ["track-2:device-1"]);
   assert.deepEqual(properties("get_browser_items").root.examples, ["instruments"]);
@@ -130,7 +131,7 @@ test("discovery respects a bridge that accepts one connection at a time", async 
 });
 
 test("invalid browser roots are rejected before service dispatch", async () => {
-  const tools = (await createRouter(service())({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service())));
   const root = tools.find(tool => tool.name === "get_browser_items").inputSchema.properties.root;
   assert.ok(root.enum.includes("instruments"));
   const route = createRouter(service());

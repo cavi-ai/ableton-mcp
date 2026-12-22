@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackId:'track-0',clipId:'track-0:clip-0',hasStopButton:false,expectedStateVersion:4};
 function fixture(){
@@ -56,8 +57,8 @@ test('stop-button arguments and native receipts fail closed; the writer stays ou
     const f=fixture(),plan=await f.service.call('set_clip_slot_stop_button',args);change(f.receipt);
     await assert.rejects(f.service.call('set_clip_slot_stop_button',confirm(plan)),/readback mismatch/);
   }
-  const router=createRouter(service),core=createRouter(service,{toolProfile:'core'}),listed=await router({id:1,method:'tools/list'});
-  assert.equal(listed.result.tools.find(t=>t.name==='set_clip_slot_stop_button').annotations.readOnlyHint,false);
+  const router=createRouter(service),core=createRouter(service,{toolProfile:'core'}),listed=await listedTools(router);
+  assert.equal(listed.find(t=>t.name==='set_clip_slot_stop_button').annotations.readOnlyHint,false);
   assert.equal((await core({id:2,method:'tools/call',params:{name:'set_clip_slot_stop_button',arguments:args}})).error.code,-32601);
   assert.equal((await router({id:3,method:'tools/call',params:{name:'set_clip_slot_stop_button',arguments:args}})).result.structuredContent.dryRun,true);
 });

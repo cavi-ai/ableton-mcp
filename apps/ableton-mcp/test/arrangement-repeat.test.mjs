@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackIds:['track-0','track-1'],sourceStartBeats:16,sourceEndBeats:32,destinationStartBeats:64,repeatCount:2};
 const clip=(track,index,start,end,type='midi')=>({id:`${track}:arrangement-clip-${index}`,name:'Part',startBeats:start,endBeats:end,lengthBeats:end-start,type});
@@ -86,8 +87,8 @@ test('fractional repeat boundaries match native start-plus-span arithmetic witho
 
 test('Arrangement repeat discovery is all-profile read-only',async()=>{
   const {service}=fixture(),route=createRouter(service,{toolProfile:'all'});
-  const discovery=await route({id:1,method:'tools/list'});
-  const tool=discovery.result.tools.find(x=>x.name==='plan_arrangement_repeat');
+  const discovery=await listedTools(route);
+  const tool=discovery.find(x=>x.name==='plan_arrangement_repeat');
   assert.equal(tool.annotations.readOnlyHint,true);
-  const core=await createRouter(service,{toolProfile:'core'})({id:2,method:'tools/list'});assert.ok(!core.result.tools.some(x=>x.name==='plan_arrangement_repeat'));
+  const core=await listedTools(createRouter(service,{toolProfile:'core'}));assert.ok(!core.some(x=>x.name==='plan_arrangement_repeat'));
 });

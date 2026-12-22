@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {ToolService} from "../src/tool-service.mjs";
 import {validateToolArguments} from "../src/tool-validation.mjs";
 import {createRouter} from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackId:"track-0",sendId:"send-0",returnTrackId:"return-0",sendDb:-12,expectedStateVersion:3};
 
@@ -36,8 +37,8 @@ test("send dB contract preserves named destinations and unsupported-state bounda
 test("send dB tool is callable only in the all profile",async()=>{
   const calls=[],service={call:async(name,input)=>{calls.push({name,input});return plannedResult();}};
   const all=createRouter(service),core=createRouter(service,{toolProfile:"core"});
-  assert.ok((await all({id:1,method:"tools/list"})).result.tools.some(t=>t.name==="set_track_send_db"));
-  assert.ok(!(await core({id:2,method:"tools/list"})).result.tools.some(t=>t.name==="set_track_send_db"));
+  assert.ok((await listedTools(all)).some(t=>t.name==="set_track_send_db"));
+  assert.ok(!(await listedTools(core)).some(t=>t.name==="set_track_send_db"));
   assert.equal((await all({id:3,method:"tools/call",params:{name:"set_track_send_db",arguments:args}})).result.structuredContent.dryRun,true);
   assert.equal((await core({id:4,method:"tools/call",params:{name:"set_track_send_db",arguments:args}})).error.code,-32601);
   assert.equal(calls.length,1);

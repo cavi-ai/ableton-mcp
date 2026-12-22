@@ -123,12 +123,21 @@ const fixture = await exchange(process.execPath, [path.join(installed, "apps/abl
 ]);
 assert.equal(fixture[0].result.content[0].type, "text");
 
+const pageSize = Number(process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE || 63);
+const directoryRequests = [{ id: 1, method: "tools/list" }];
+for (let page = 1; page < 8; page++) {
+  directoryRequests.push({ id: 10 + page, method: "tools/list", params: { cursor: String(page * pageSize) } });
+}
 const directory = await exchange(bin, ["serve"], { ABLETON_MCP_TOOL_PROFILE: "directory", ABLETON_MCP_TOOL_SLICES: undefined,
-  ABLETON_MCP_BRIDGE_SOCKET: path.join(work, "absent.sock") }, [
-  { id: 1, method: "tools/list" }
-]);
-assert.equal(directory[0].result.tools.some(tool => tool.name === "set_bulk_track_mixer"), true);
-for (const tool of directory[0].result.tools) for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"])
+  ABLETON_MCP_BRIDGE_SOCKET: path.join(work, "absent.sock") }, directoryRequests);
+const directoryTools = [];
+for (const request of directoryRequests) {
+  const reply = directory.find((message) => message.id === request.id);
+  directoryTools.push(...reply.result.tools);
+  if (!reply.result.nextCursor) break;
+}
+assert.equal(directoryTools.some(tool => tool.name === "set_bulk_track_mixer"), true);
+for (const tool of directoryTools) for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"])
   assert.equal(typeof tool.annotations[hint], "boolean", `${tool.name}.${hint}`);
 
 const remoteScripts = path.join(work, "Remote Scripts");
@@ -154,7 +163,7 @@ if (verifiedPackageOutput) copyFileSync(tarball, verifiedPackageOutput);
 process.stdout.write(`${JSON.stringify({
   tarball: filename,
   tools: listing[1].result.tools.length,
-  directoryTools: directory[0].result.tools.length,
+  directoryTools: directoryTools.length,
   resources: listing[2].result.resources.length,
   resourceTemplates: listing[3].result.resourceTemplates.length,
   prompts: listing[4].result.prompts.length,

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 const target={trackId:'track-0',takeClipId:'track-0:take-lane-0:clip-0'};
 function fixture(){
  const before={stateVersion:4,...target,identityToken:'take-a',supported:true,takePromotionSupported:false,lanes:[],
@@ -24,7 +25,7 @@ test('take read refuses ambiguous references and mismatched native context',asyn
  const {service,requests}=fixture();await assert.rejects(service.call('get_take_lane_context',{...target,takeClipId:'track-0:take-lane-00:clip-0'}));assert.equal(requests.length,0);
 });
 test('take inspection is read-only and all-profile',async()=>{
- const {service}=fixture(),listed=(await createRouter(service)({id:1,method:'tools/list'})).result.tools;
+ const {service}=fixture(),listed=(await listedTools(createRouter(service)));
  assert.equal(listed.find(t=>t.name==='get_take_lane_context').annotations.readOnlyHint,true);
  assert.equal(listed.find(t=>t.name==='copy_take_lane_clip'),undefined);
  const core=createRouter(service,{toolProfile:'core'});assert.equal((await core({id:2,method:'tools/call',params:{name:'get_take_lane_context',arguments:target}})).error.code,-32601);

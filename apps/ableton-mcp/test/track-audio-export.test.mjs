@@ -8,6 +8,7 @@ import * as exporter from '../src/audio-export.mjs';
 import {ConfirmationStore} from '../src/confirmation-store.mjs';
 import {createRouter} from '../src/server.mjs';
 import {ToolService} from '../src/tool-service.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const source=()=>({stateVersion:3,setFingerprint:'set',identityToken:'document',renderTargets:[
   {trackId:'track-0',name:'Part',hasAudioOutput:true},
@@ -72,7 +73,7 @@ test('native menu resolution distinguishes duplicate names and rejects a changed
 test('individual audio export is all-profile only and rejects invalid effect scope before host access',async()=>{
   const calls=[],service=new ToolService({bridge:{request:async(...x)=>{calls.push(x);throw Error('not needed');}}});
   const all=createRouter(service),core=createRouter(service,{toolProfile:'core'});
-  const listed=await all({id:1,method:'tools/list'});assert.ok(listed.result.tools.some(x=>x.name==='export_audio_track')); const discoveryCalls=calls.length;
+  const listed=await listedTools(all);assert.ok(listed.some(x=>x.name==='export_audio_track')); const discoveryCalls=calls.length;
   for(const input of [{...args,includeReturnMainEffects:'yes'},{...args,trackId:undefined}])assert.equal((await all({id:2,method:'tools/call',params:{name:'export_audio_track',arguments:input}})).error?.code,-32602);
   assert.equal((await core({id:3,method:'tools/call',params:{name:'export_audio_track',arguments:args}})).error?.code,-32601);assert.equal(calls.length,discoveryCalls);
 });

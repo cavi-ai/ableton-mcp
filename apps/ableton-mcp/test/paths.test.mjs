@@ -17,6 +17,9 @@ test("runtime configuration defaults the socket and treats the catalog as option
   const config = resolveRuntimeConfig({}, { platform: "darwin", home: "/Users/test" });
   assert.equal(config.socketPath, "/tmp/cavi-ableton-mcp.sock");
   assert.equal(config.catalogPath, undefined);
+  assert.equal(config.maxFrameBytes, 1048576);
+  assert.equal(config.toolsListPageSize, 63);
+  assert.equal(config.confirmationMismatch, "keep");
   assert.equal(config.browserMetadataPath, "/Users/test/.cavi/ableton-mcp/browser-metadata.sqlite");
   assert.deepEqual(config.spliceRoots, []);
 });
@@ -68,7 +71,10 @@ test("ABLETON_MCP_* variables override every runtime default", () => {
     ABLETON_MCP_SPLICE_ROOTS: '["/data/splice"]',
     ABLETON_MCP_LIVE_APP_PATH: "/Applications/Ableton Live 12 Suite.app",
     ABLETON_MCP_CONFIRMATION_DIR: "/data/confirmations",
-    ABLETON_MCP_SNAPSHOT_DIR: "/data/snapshots"
+    ABLETON_MCP_SNAPSHOT_DIR: "/data/snapshots",
+    ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES: "2048",
+    ABLETON_MCP_TOOLS_LIST_PAGE_SIZE: "10",
+    ABLETON_MCP_CONFIRMATION_MISMATCH: "keep"
   }, { home: "/Users/test" });
   assert.deepEqual(config, {
     socketPath: "/run/bridge.sock",
@@ -77,6 +83,9 @@ test("ABLETON_MCP_* variables override every runtime default", () => {
     spliceRoots: ["/data/splice"],
     liveAppPath: "/Applications/Ableton Live 12 Suite.app",
     confirmationDirectory: "/data/confirmations",
-    snapshotDirectory: "/data/snapshots"
+    snapshotDirectory: "/data/snapshots",
+    maxFrameBytes: 2048,
+    toolsListPageSize: 10,
+    confirmationMismatch: "keep"
   });
 });

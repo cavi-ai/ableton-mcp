@@ -14,9 +14,9 @@ except ImportError:
     Live = None
 
 try:
-    from .protocol import BRIDGE_PROTOCOL, ClientSession, QueuedRequest, decode_lines, encode_message
+    from .protocol import BRIDGE_PROTOCOL, ClientSession, QueuedRequest, decode_lines, drain_budget, encode_message, max_clients
 except ImportError:
-    from protocol import BRIDGE_PROTOCOL, ClientSession, QueuedRequest, decode_lines, encode_message
+    from protocol import BRIDGE_PROTOCOL, ClientSession, QueuedRequest, decode_lines, drain_budget, encode_message, max_clients
 
 try:
     from .live_helpers import (
@@ -5392,6 +5392,18 @@ def _session_arrangement_module():
     return session_arrangement
 
 
+def _socket_listener_alive(path):
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        probe.settimeout(0.2)
+        probe.connect(path)
+        return True
+    except OSError:
+        return False
+    finally:
+        probe.close()
+
+
 def _track_topology_signature(song):
     return (
         tuple((track, bool(getattr(track, "is_foldable", False)),
@@ -5410,6 +5422,11 @@ class SocketBridge:
         self.state_version = 1
         self._last_topology_signature = None
         self.deferred_request = False
+        self._owns_socket = False
+        self._clients = 0
+        self._clients_lock = threading.Lock()
+        self._max_clients = max_clients()
+        self._drain_budget = drain_budget()
         self.thread = threading.Thread(target=self._serve, name="CaviMcpBridge", daemon=True)
 
     def start(self):
@@ -5427,18 +5444,27 @@ class SocketBridge:
             if capture.has_active():
                 capture.shutdown(self.control_surface.song())
         finally:
+            if self._owns_socket:
+                try:
+                    os.unlink(self.socket_path)
+                except FileNotFoundError:
+                    pass
+                self._owns_socket = False
+
+    def _serve(self):
+        if not _socket_listener_alive(self.socket_path):
             try:
                 os.unlink(self.socket_path)
             except FileNotFoundError:
                 pass
-
-    def _serve(self):
-        try:
-            os.unlink(self.socket_path)
-        except FileNotFoundError:
-            pass
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        server.bind(self.socket_path)
+        try:
+            server.bind(self.socket_path)
+        except OSError:
+            server.close()
+            return
+        self._owns_socket = True
+        os.chmod(self.socket_path, 0o600)
         server.listen(self.requests.maxsize)
         server.settimeout(0.5)
         while not self.stopped.is_set():
@@ -5446,8 +5472,20 @@ class SocketBridge:
                 client, _ = server.accept()
             except socket.timeout:
                 continue
-            threading.Thread(target=self._read_client, args=(client,), daemon=True).start()
+            with self._clients_lock:
+                if self._clients >= self._max_clients:
+                    client.close()
+                    continue
+                self._clients += 1
+            threading.Thread(target=self._read_client_counted, args=(client,), daemon=True).start()
         server.close()
+
+    def _read_client_counted(self, client):
+        try:
+            self._read_client(client)
+        finally:
+            with self._clients_lock:
+                self._clients -= 1
 
     def _read_client(self, client):
         buffer = b""
@@ -5525,11 +5563,13 @@ class SocketBridge:
             self.state_version += capture.advance(self.control_surface.song())
         if self.deferred_request:
             return
-        while True:
+        handled = 0
+        while handled < self._drain_budget:
             try:
                 item = self.requests.get_nowait()
             except queue.Empty:
                 return
+            handled += 1
             record = item if isinstance(item, QueuedRequest) else None
             client, request = (record.client, record.request) if record is not None else item
             if record is not None:
@@ -5562,7 +5602,10 @@ class SocketBridge:
                 self._last_topology_signature = _track_topology_signature(song)
                 response = {"id": request.get("id"), "result": result}
             except Exception as error:
-                response = {"id": request.get("id"), "error": {"message": str(error) or error.__class__.__name__}}
+                response = {"id": request.get("id"), "error": {
+                    "code": "BRIDGE_REQUEST_FAILED",
+                    "message": str(error) or error.__class__.__name__,
+                    "outcome": "unknown"}}
             self._reply(client, response, record)
 
     def _defer_instrument_comparison(self, client, request, song, record=None):

@@ -6,6 +6,18 @@ import {
   encodeBridgeMessage
 } from "../src/bridge-protocol.mjs";
 
+test("bridge framing rejects frames above the configured byte cap", () => {
+  const previous = process.env.ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES;
+  process.env.ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES = "32";
+  try {
+    assert.throws(() => decodeBridgeLines(Buffer.alloc(33, 120)), /MAX_FRAME_BYTES/);
+    assert.throws(() => decodeBridgeLines(Buffer.concat([Buffer.alloc(33, 120), Buffer.from("\n")])), /MAX_FRAME_BYTES/);
+  } finally {
+    if (previous === undefined) delete process.env.ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES;
+    else process.env.ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES = previous;
+  }
+});
+
 test("bridge framing decodes partial and multiple messages", () => {
   const first = encodeBridgeMessage({ id: "1", method: "status" });
   const second = encodeBridgeMessage({ id: "2", method: "tracks" });

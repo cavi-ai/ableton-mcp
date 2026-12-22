@@ -1,9 +1,36 @@
 import json
 import math
+import os
 import threading
 import time
 
 BRIDGE_PROTOCOL = {"version": 2, "requestDeadlines": True, "requestCancellation": True}
+
+DEFAULT_MAX_FRAME_BYTES = 1048576
+DEFAULT_MAX_CLIENTS = 8
+DEFAULT_DRAIN_BUDGET = 8
+
+
+def positive_env_int(name, default):
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    value = int(raw)
+    if value < 1:
+        raise ValueError(f"{name} must be a positive integer")
+    return value
+
+
+def max_frame_bytes():
+    return positive_env_int("ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES", DEFAULT_MAX_FRAME_BYTES)
+
+
+def max_clients():
+    return positive_env_int("ABLETON_MCP_BRIDGE_MAX_CLIENTS", DEFAULT_MAX_CLIENTS)
+
+
+def drain_budget():
+    return positive_env_int("ABLETON_MCP_BRIDGE_DRAIN_BUDGET", DEFAULT_DRAIN_BUDGET)
 
 
 class ClientSession:
@@ -76,9 +103,14 @@ def encode_message(value):
 
 
 def decode_lines(buffer):
+    limit = max_frame_bytes()
     messages = []
     while b"\n" in buffer:
         line, buffer = buffer.split(b"\n", 1)
+        if len(line) > limit:
+            raise ValueError("bridge frame exceeds ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES")
         if line.strip():
             messages.append(json.loads(line.decode("utf-8")))
+    if len(buffer) > limit:
+        raise ValueError("bridge frame exceeds ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES")
     return messages, buffer

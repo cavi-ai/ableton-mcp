@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { enrichMidiPartsContext } from "../src/session-orientation.mjs";
 import { ToolService } from "../src/tool-service.mjs";
 import { createRouter } from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const key = { rootNote: 0, scaleName: "Major", scaleIntervals: [0, 2, 4, 5, 7, 9, 11] };
 const part = (index, pitches, extra = {}) => ({ trackId: `track-${index}`, clipId: `track-${index}:clip-0`,
@@ -68,7 +69,7 @@ test("all-profile tool validates explicit unique parts, makes one observation, a
     calls.push([name, args]); return snapshot([part(0, [60, 64, 67])]);
   } } });
   const route = createRouter(service);
-  const tools = (await route({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(route));
   assert.equal(tools.find(t => t.name === "analyze_midi_parts")?.annotations.readOnlyHint, true);
   calls.length = 0;
   const parts = [{ trackId: "track-0", clipId: "track-0:clip-0" }];

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, platform as currentPlatform } from "node:os";
+import { confirmationMismatchPolicy, maxFrameBytes, toolsListPageSize } from "./runtime-limits.mjs";
 
 export const PACKAGE_VERSION = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version;
 
@@ -41,7 +42,10 @@ export function resolveRuntimeConfig(environment = process.env, options = {}) {
     spliceRoots,
     ...(environment.ABLETON_MCP_LIVE_APP_PATH ? { liveAppPath: environment.ABLETON_MCP_LIVE_APP_PATH } : {}),
     confirmationDirectory: environment.ABLETON_MCP_CONFIRMATION_DIR || join(home, ".cavi", "ableton-mcp", "confirmations"),
-    snapshotDirectory: environment.ABLETON_MCP_SNAPSHOT_DIR || join(home, ".cavi", "ableton-mcp", "snapshots")
+    snapshotDirectory: environment.ABLETON_MCP_SNAPSHOT_DIR || join(home, ".cavi", "ableton-mcp", "snapshots"),
+    maxFrameBytes: maxFrameBytes(environment),
+    toolsListPageSize: toolsListPageSize(environment),
+    confirmationMismatch: confirmationMismatchPolicy(environment)
   };
 }
 

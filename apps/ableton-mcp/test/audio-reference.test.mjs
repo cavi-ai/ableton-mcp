@@ -11,6 +11,7 @@ import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
 import {analyzeAudioFile} from '../src/audio-analysis.mjs';
 import {withRequestSignal} from '../src/request-context.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const run=promisify(execFile);
 async function fixtures(callback){
@@ -92,7 +93,7 @@ test('request cancellation interrupts the analyzer instead of finishing its deco
 
 test('the production router exposes comparison read-only in all without touching Live',()=>fixtures(async args=>{
   const service=new ToolService({bridge:{request:async()=>{throw Error('file comparison must not access Live');}}}),route=createRouter(service);
-  const listing=(await route({id:1,method:'tools/list'})).result.tools.find(x=>x.name==='compare_audio_reference');
+  const listing=(await listedTools(route)).find(x=>x.name==='compare_audio_reference');
   assert.equal(listing.annotations.readOnlyHint,true);
   const reply=await route({id:2,method:'tools/call',params:{name:'compare_audio_reference',arguments:args}});
   assert.equal(reply.error,undefined);assert.equal(reply.result.isError,undefined);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {ToolService} from "../src/tool-service.mjs";
 import {createRouter} from "../src/server.mjs";
 import {validateToolArguments} from "../src/tool-validation.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackId:"track-0",deviceId:"track-0:device-0",parameterId:"parameter-1",targetDisplay:"2 kHz",expectedStateVersion:4};
 
@@ -36,7 +37,7 @@ test("native display boundary rejects malformed identifiers, unsupported targets
 test("native display tool is excluded from core and exposed through the full MCP boundary",async()=>{
   const service=new ToolService({bridge:{request:async()=>{throw Error("native refused unsupported parameter");}}});
   const all=createRouter(service),core=createRouter(service,{toolProfile:"core"});
-  assert.ok((await all({id:1,method:"tools/list"})).result.tools.some(t=>t.name==="set_device_parameter_display"));
+  assert.ok((await listedTools(all)).some(t=>t.name==="set_device_parameter_display"));
   assert.equal((await core({id:2,method:"tools/call",params:{name:"set_device_parameter_display",arguments:args}})).error.code,-32601);
   assert.equal((await all({id:3,method:"tools/call",params:{name:"set_device_parameter_display",arguments:args}})).result.isError,true);
 });

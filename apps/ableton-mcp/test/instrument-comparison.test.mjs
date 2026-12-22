@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ToolService } from "../src/tool-service.mjs";
 import { createRouter } from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture() {
   const source = { stateVersion: 4, setFingerprint: "set", trackId: "track-0", clipId: "track-0:clip-0",
@@ -53,10 +54,10 @@ test("adoption binds both existing parts and consumes a single-use confirmation"
 
 test("adoption discovery is guarded, all-profile and requires two exact part references", async () => {
   const { service, writes } = fixture(), route = createRouter(service);
-  const tool = (await route({id:1,method:"tools/list"})).result.tools.find(t => t.name === "adopt_instrument_comparison");
+  const tool = (await listedTools(route)).find(t => t.name === "adopt_instrument_comparison");
   assert.equal(tool?.annotations.readOnlyHint, false);
   const core = createRouter(service,{toolProfile:"core"});
-  assert.equal((await core({id:2,method:"tools/list"})).result.tools.some(t => t.name === "adopt_instrument_comparison"), false);
+  assert.equal((await listedTools(core)).some(t => t.name === "adopt_instrument_comparison"), false);
   for (const args of [{}, {original:{trackId:"track-0",clipId:"track-0:clip-0"},variation:{trackId:"track-1"},expectedStateVersion:4}]) {
     const result = await route({id:3,method:"tools/call",params:{name:"adopt_instrument_comparison",arguments:args}});
     assert.ok(result.error || result.result?.isError);
@@ -101,7 +102,7 @@ test("invalid names and choices cannot issue a native write", async () => {
 test("the comparison read is read-only and tools have accurate discovery annotations", async () => {
   const { service, writes } = fixture();
   const route = createRouter(service);
-  const tools = (await route({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(route));
   for (const name of ["prepare_instrument_comparison", "select_instrument_comparison"])
     assert.equal(tools.find(t => t.name === name)?.annotations.readOnlyHint, false);
   assert.equal(tools.find(t => t.name === "get_instrument_comparison")?.annotations.readOnlyHint, true);

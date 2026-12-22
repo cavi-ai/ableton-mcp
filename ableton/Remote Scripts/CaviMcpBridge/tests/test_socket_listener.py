@@ -86,3 +86,159 @@ class SocketListenerTests(unittest.TestCase):
                 bridge.stop()
                 bridge.thread.join(2)
                 self.assertFalse(bridge.thread.is_alive())
+
+    def test_bound_socket_is_owner_only(self):
+        class Surface:
+            def song(self):
+                return Song()
+
+            def application(self):
+                return None
+
+        with tempfile.TemporaryDirectory(prefix="ab-mode-") as directory:
+            path = os.path.join(directory, "b.sock")
+            bridge = SocketBridge(Surface(), path)
+            try:
+                bridge.start()
+                deadline = time.monotonic() + 2
+                while not os.path.exists(path) and time.monotonic() < deadline:
+                    time.sleep(.005)
+                self.assertTrue(os.path.exists(path))
+                self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            finally:
+                bridge.stop()
+                bridge.thread.join(2)
+                self.assertFalse(bridge.thread.is_alive())
+
+    def test_second_bridge_does_not_steal_a_live_socket(self):
+        class Surface:
+            def song(self):
+                return Song()
+
+            def application(self):
+                return None
+
+        def receive(client):
+            data = b""
+            while b"\n" not in data:
+                chunk = client.recv(65536)
+                self.assertTrue(chunk, "connection closed before its response")
+                data += chunk
+            return json.loads(data)
+
+        with tempfile.TemporaryDirectory(prefix="ab-steal-") as directory:
+            path = os.path.join(directory, "b.sock")
+            first = SocketBridge(Surface(), path)
+            second = SocketBridge(Surface(), path)
+            client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                first.start()
+                deadline = time.monotonic() + 2
+                while not os.path.exists(path) and time.monotonic() < deadline:
+                    time.sleep(.005)
+                second.start()
+                second.thread.join(1)
+                client.settimeout(1)
+                client.connect(path)
+                client.sendall(encode_message({"id": "hello", "method": "get_bridge_protocol"}))
+                self.assertEqual(receive(client)["result"]["version"], 2)
+            finally:
+                client.close()
+                second.stop()
+                first.stop()
+                first.thread.join(2)
+                second.thread.join(2)
+
+    def test_client_cap_closes_extra_connections(self):
+        previous = os.environ.get("ABLETON_MCP_BRIDGE_MAX_CLIENTS")
+        os.environ["ABLETON_MCP_BRIDGE_MAX_CLIENTS"] = "1"
+
+        class Surface:
+            def song(self):
+                return Song()
+
+            def application(self):
+                return None
+
+        with tempfile.TemporaryDirectory(prefix="ab-cap-") as directory:
+            path = os.path.join(directory, "b.sock")
+            bridge = SocketBridge(Surface(), path)
+            first = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            second = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            try:
+                bridge.start()
+                deadline = time.monotonic() + 2
+                while not os.path.exists(path) and time.monotonic() < deadline:
+                    time.sleep(.005)
+                first.settimeout(1)
+                first.connect(path)
+                first.sendall(encode_message({"id": "hello", "method": "get_bridge_protocol"}))
+                data = b""
+                while b"\n" not in data:
+                    data += first.recv(65536)
+                second.settimeout(1)
+                second.connect(path)
+                second.sendall(encode_message({"id": "hello2", "method": "get_bridge_protocol"}))
+                closed = False
+                try:
+                    chunk = second.recv(65536)
+                    closed = chunk == b""
+                except (socket.timeout, ConnectionResetError, BrokenPipeError):
+                    closed = True
+                self.assertTrue(closed)
+            finally:
+                first.close()
+                second.close()
+                bridge.stop()
+                bridge.thread.join(2)
+                if previous is None:
+                    os.environ.pop("ABLETON_MCP_BRIDGE_MAX_CLIENTS", None)
+                else:
+                    os.environ["ABLETON_MCP_BRIDGE_MAX_CLIENTS"] = previous
+
+    def test_drain_budget_leaves_remaining_requests_queued(self):
+        previous = os.environ.get("ABLETON_MCP_BRIDGE_DRAIN_BUDGET")
+        os.environ["ABLETON_MCP_BRIDGE_DRAIN_BUDGET"] = "1"
+
+        class Surface:
+            def song(self):
+                return Song()
+
+            def application(self):
+                return None
+
+        with tempfile.TemporaryDirectory(prefix="ab-drain-") as directory:
+            path = os.path.join(directory, "b.sock")
+            bridge = SocketBridge(Surface(), path)
+            clients = []
+            try:
+                bridge.start()
+                deadline = time.monotonic() + 2
+                while not os.path.exists(path) and time.monotonic() < deadline:
+                    time.sleep(.005)
+                for index in range(2):
+                    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    client.settimeout(1)
+                    client.connect(path)
+                    client.sendall(encode_message({"id": "hello", "method": "get_bridge_protocol"}))
+                    data = b""
+                    while b"\n" not in data:
+                        data += client.recv(65536)
+                    client.sendall(encode_message({"id": index, "method": "get_live_state", "params": {},
+                                                  "deadlineUnixMs": time.time() * 1000 + 5000}))
+                    clients.append(client)
+                deadline = time.monotonic() + 2
+                while bridge.requests.qsize() < 2 and time.monotonic() < deadline:
+                    time.sleep(.005)
+                self.assertEqual(bridge.requests.qsize(), 2)
+                bridge.drain()
+                self.assertEqual(bridge.requests.qsize(), 1)
+            finally:
+                for client in clients:
+                    client.close()
+                bridge.stop()
+                bridge.thread.join(2)
+                if previous is None:
+                    os.environ.pop("ABLETON_MCP_BRIDGE_DRAIN_BUDGET", None)
+                else:
+                    os.environ["ABLETON_MCP_BRIDGE_DRAIN_BUDGET"] = previous

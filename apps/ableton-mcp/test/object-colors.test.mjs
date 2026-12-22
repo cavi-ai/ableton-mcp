@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
 import {validateToolArguments} from '../src/tool-validation.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={changes:[{objectId:'track-0',color:'#ff0000'},{objectId:'track-0:arrangement-clip-0',color:'#0000ff'}],expectedStateVersion:3,expectedSetFingerprint:'set'};
 function fixture(){let identity='original',writes=0;const bridge={request:async(method,p)=>{
@@ -20,7 +21,7 @@ test('color requests require explicit canonical unique targets, valid RGB and ma
  await assert.rejects(fixture().service.call('set_live_object_colors',{...args,expectedSetFingerprint:'other'}),/Set/);
 });
 test('color tools are all-profile and distinguish native palette adjustment from exact RGB',async()=>{
- const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),listed=(await all({id:1,method:'tools/list'})).result.tools;
+ const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),listed=(await listedTools(all));
  assert.equal(listed.find(t=>t.name==='get_live_object_colors').annotations.readOnlyHint,true);assert.equal(listed.find(t=>t.name==='set_live_object_colors').annotations.destructiveHint,true);
  assert.equal((await core({id:2,method:'tools/call',params:{name:'set_live_object_colors',arguments:args}})).error.code,-32601);
  const original=f.bridge.request;f.bridge.request=async(...a)=>{const r=await original(...a);if(a[0]==='set_live_object_colors'){r.objects[0].color='#FE1234';r.objects[0].exactMatch=false;}return r;};

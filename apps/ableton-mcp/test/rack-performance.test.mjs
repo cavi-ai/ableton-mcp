@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRouter} from '../src/server.mjs';
 import {ToolService} from '../src/tool-service.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 test('rack performance read is discoverable and uses one native request', async()=>{
   const calls=[];
   const native={stateVersion:3,trackId:'track-0',deviceId:'track-0:device-0',macros:[],mappings:[]};
   const service=new ToolService({bridge:{async request(method,args){calls.push([method,args]);return native;}}});
   const route=createRouter(service,{toolProfile:'all'});
-  const listed=await route({id:1,method:'tools/list'});
-  const contract=listed.result.tools.find(t=>t.name==='get_rack_performance_context');
+  const listed=await listedTools(route);
+  const contract=listed.find(t=>t.name==='get_rack_performance_context');
   assert.equal(contract?.annotations?.readOnlyHint,true);
   calls.length=0;
   const args={trackId:'track-0',deviceId:'track-0:device-0'};

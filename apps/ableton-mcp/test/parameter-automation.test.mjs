@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture(){
  const before={stateVersion:4,setFingerprint:'set',trackId:'track-0',deviceId:null,parameterId:'volume',identityToken:'native',
@@ -57,7 +58,7 @@ test('Return and Main plans warn about their stage while arbitrary fields and se
 
 test('handoff tools remain all-profile',async()=>{
  const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
- const tools=(await all({id:1,method:'tools/list'})).result.tools;
+ const tools=(await listedTools(all));
  assert.equal(tools.find(t=>t.name==='get_parameter_automation_context').annotations.readOnlyHint,true);
  assert.ok(tools.some(t=>t.name==='re_enable_parameter_automation'));
  const unavailable=await core({id:2,method:'tools/call',params:{name:'get_parameter_automation_context',arguments:{trackId:'track-0'}}});
