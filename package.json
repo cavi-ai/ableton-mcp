@@ -29,6 +29,7 @@
     "apps/ableton-mcp/src",
     "ableton/Remote Scripts/CaviMcpBridge/__init__.py",
     "ableton/Remote Scripts/CaviMcpBridge/bridge.py",
+    "ableton/Remote Scripts/CaviMcpBridge/live_state.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_audio.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_creation.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_copy.py",
