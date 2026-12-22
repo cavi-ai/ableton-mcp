@@ -5,9 +5,9 @@ import re
 import stat
 import uuid
 try:
-    from .bridge import _track, _arrangement_clips, _arrangement_clip_record, _audio_clip_state, _clip_timing, _set_fingerprint, _undo_step
+    from .live_helpers import _track, _arrangement_clips, _arrangement_clip_record, _audio_clip_state, _clip_timing, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _track, _arrangement_clips, _arrangement_clip_record, _audio_clip_state, _clip_timing, _set_fingerprint, _undo_step
+    from live_helpers import _track, _arrangement_clips, _arrangement_clip_record, _audio_clip_state, _clip_timing, _set_fingerprint, _undo_step
 
 _song = None
 _identities = {}

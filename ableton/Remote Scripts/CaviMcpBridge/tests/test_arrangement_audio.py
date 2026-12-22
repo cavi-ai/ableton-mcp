@@ -1,5 +1,6 @@
 import copy
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,19 @@ from test_dispatch import Song, AudioClip
 
 
 class ArrangementAudioImportTests(unittest.TestCase):
+    def test_arrangement_audio_loads_without_importing_bridge(self):
+        bridge_dir = os.path.dirname(os.path.dirname(__file__))
+        script = (
+            "import sys\n"
+            "sys.path.insert(0, %r)\n"
+            "import arrangement_audio\n"
+            "assert 'bridge' not in sys.modules, sorted(name for name in sys.modules if 'bridge' in name)\n"
+            "assert callable(arrangement_audio.target)\n"
+            "assert callable(arrangement_audio.create)\n"
+        ) % bridge_dir
+        completed = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
