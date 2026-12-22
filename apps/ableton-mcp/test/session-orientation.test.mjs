@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { analyzeTonalEvidence, enrichSessionOrientation } from "../src/session-orientation.mjs";
 import { ToolService } from "../src/tool-service.mjs";
 import { createRouter } from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const key = { rootNote: 0, scaleName: "Major", scaleIntervals: [0, 2, 4, 5, 7, 9, 11] };
 const note = (pitch, start = 0, duration = 1, extra = {}) => ({ pitch, start, duration, mute: false, ...extra });
@@ -67,7 +68,7 @@ test("orientation uses one native observation, exposes bounded evidence, and is 
     calls.push([name, args]); return snapshot();
   } } });
   const route = createRouter(service, { toolProfile: "core" });
-  const tools = (await route({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(route));
   assert.equal(tools.find(t => t.name === "get_session_orientation")?.annotations.readOnlyHint, true);
   calls.length = 0; // Discovery may read examples; the orientation itself is one observation.
   const reply = await route({ id: 2, method: "tools/call", params: { name: "get_session_orientation", arguments: {} } });

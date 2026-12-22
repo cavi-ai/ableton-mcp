@@ -4,10 +4,35 @@ import { createRouter } from "../src/server.mjs";
 import { ToolService } from "../src/tool-service.mjs";
 import { toolContracts } from "../src/tool-contracts.mjs";
 import { plannedResult } from "./fixtures/tool-results.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
+
+test("tools/list reuses discovery reads across pages and refreshes on a new listing", async () => {
+  const previous = process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE;
+  process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE = "2";
+  try {
+    let reads = 0;
+    const route = createRouter({ discoveryExamples: async () => { reads++; return {}; } }, { toolProfile: "all" });
+    const invalid = await route({ id: 0, method: "tools/list", params: { cursor: "invalid" } });
+    assert.equal(invalid.error.code, -32602);
+    assert.equal(reads, 0);
+    const first = await route({ id: 1, method: "tools/list" });
+    assert.equal(first.result.tools.length, 2);
+    assert.equal(typeof first.result.nextCursor, "string");
+    const second = await route({ id: 2, method: "tools/list", params: { cursor: first.result.nextCursor } });
+    assert.equal(second.result.tools.length, 2);
+    assert.notEqual(second.result.tools[0].name, first.result.tools[0].name);
+    assert.equal(reads, 1);
+    await route({ id: 3, method: "tools/list" });
+    assert.equal(reads, 2);
+  } finally {
+    if (previous === undefined) delete process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE;
+    else process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE = previous;
+  }
+});
 
 test("MCP discovery exposes every contracted producer tool", async () => {
-  const listed = await createRouter(new ToolService({}))({ id: 1, method: "tools/list" });
-  const tools = listed.result.tools;
+  const listed = await listedTools(createRouter(new ToolService({})));
+  const tools = listed;
   assert.deepEqual(tools.map(tool => tool.name).sort(), Object.keys(toolContracts).sort());
   for (const name of ["create_rack_chain", "move_device_to_chain"]) {
     assert.equal(tools.find(tool => tool.name === name).inputSchema.additionalProperties, false);
@@ -37,7 +62,7 @@ test("MCP discovery exposes every contracted producer tool", async () => {
 test("core discovery is bounded and cannot call tools it does not advertise", async () => {
   let calls = 0;
   const route = createRouter({ call: async () => { calls++; return { stateVersion: 1, tracks: [], ok: true }; } }, { toolProfile: "core" });
-  const tools = (await route({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(route));
   assert.equal(tools.length, 63);
   const names = new Set(tools.map((tool) => tool.name));
   assert.ok(names.has("get_live_state"));
@@ -82,8 +107,8 @@ test("MCP accepts the complete measured audio feel summary as a timing-only tran
 });
 
 test("every tool advertises MCP annotations matching its mutation class", async () => {
-  const listed = await createRouter(new ToolService({}))({ id: 1, method: "tools/list" });
-  for (const tool of listed.result.tools) {
+  const listed = await listedTools(createRouter(new ToolService({})));
+  for (const tool of listed) {
     assert.ok(tool.annotations, `missing annotations on ${tool.name}`);
     assert.deepEqual(Object.keys(tool.annotations).sort(),
       ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"].sort(), tool.name);
@@ -91,7 +116,7 @@ test("every tool advertises MCP annotations matching its mutation class", async 
       assert.equal(typeof tool.annotations[hint], "boolean", `${hint} on ${tool.name}`);
     }
   }
-  const byName = new Map(listed.result.tools.map(tool => [tool.name, tool]));
+  const byName = new Map(listed.map(tool => [tool.name, tool]));
   for (const name of ["get_live_state", "list_scenes", "plan_drum_pattern", "analyze_audio_file",
     "analyze_midi_feel", "get_track_midi_routing", "capture_track_state_snapshot"]) {
     assert.equal(byName.get(name).annotations.readOnlyHint, true, name);
@@ -123,7 +148,7 @@ test("every tool advertises MCP annotations matching its mutation class", async 
 test("directory profile exposes named native tools", async () => {
   let calls = 0;
   const route = createRouter({ call: async () => { calls++; return plannedResult(); } }, { toolProfile: "directory" });
-  const tools = (await route({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(route));
   const names = new Set(tools.map(tool => tool.name));
   for (const name of ["set_tempo", "set_bulk_track_mixer", "duplicate_midi_clip_variations", "transform_midi_notes"])
     assert.ok(names.has(name), name);

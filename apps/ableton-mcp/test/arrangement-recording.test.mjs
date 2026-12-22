@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture(){
  const before={stateVersion:4,identityToken:'native-document',trackId:'track-0',controls:{arms:[true,false]},arrangement:[]},calls=[];
@@ -33,8 +34,8 @@ test('cancel confirmation binds control context without binding the advancing cl
  assert.equal((await f.service.call('finish_arrangement_take',confirm(args,p))).observed.released,true);
 });
 test('all profile exposes the read and guarded recording lifecycle',async()=>{
- const f=fixture(),router=createRouter(f.service),tools=(await router({id:1,method:'tools/list'})).result.tools;
+ const f=fixture(),router=createRouter(f.service),tools=(await listedTools(router));
  assert.equal(tools.find(t=>t.name==='get_arrangement_take')?.annotations.readOnlyHint,true);
  assert.equal(tools.find(t=>t.name==='record_arrangement_take')?.annotations.readOnlyHint,false);
- const core=createRouter(f.service,{toolProfile:'core'});assert.ok(!(await core({id:2,method:'tools/list'})).result.tools.some(t=>t.name==='record_arrangement_take'));
+ const core=createRouter(f.service,{toolProfile:'core'});assert.ok(!(await listedTools(core)).some(t=>t.name==='record_arrangement_take'));
 });

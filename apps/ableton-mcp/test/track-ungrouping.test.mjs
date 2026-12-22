@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={groupTrackId:'track-2',expectedStateVersion:3,expectedSetFingerprint:'set'};
 function fixture(){
@@ -68,7 +69,7 @@ test('missing device-loss evidence or inconsistent visible target data refuses a
  }
 });
 test('ungrouping stays outside core and carries a destructive annotation',async()=>{
- const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),listed=(await all({id:1,method:'tools/list'})).result.tools;
+ const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),listed=(await listedTools(all));
  assert.equal(listed.find(t=>t.name==='ungroup_tracks').annotations.destructiveHint,true);
  assert.equal(listed.find(t=>t.name==='get_track_ungrouping_status').annotations.readOnlyHint,true);
  assert.equal((await core({id:2,method:'tools/call',params:{name:'ungroup_tracks',arguments:args}})).error.code,-32601);

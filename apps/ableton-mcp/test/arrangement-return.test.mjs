@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture(){
  const source={stateVersion:4,identityToken:'native-tracks',trackIds:['track-0'],controls:{isPlaying:true},tracks:[{id:'track-0',arrangementOverride:true}]};
@@ -37,6 +38,6 @@ test('return validates bounded exact scopes and remains outside core',async()=>{
   await assert.rejects(()=>f.service.call('return_tracks_to_arrangement',{...f.args,trackIds}),/track/);
  assert.equal(f.calls.length,0);
  const all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
- assert.ok((await all({id:1,method:'tools/list'})).result.tools.some(t=>t.name==='return_tracks_to_arrangement'));
+ assert.ok((await listedTools(all)).some(t=>t.name==='return_tracks_to_arrangement'));
  assert.equal((await core({id:2,method:'tools/call',params:{name:'return_tracks_to_arrangement',arguments:f.args}})).error.code,-32601);
 });

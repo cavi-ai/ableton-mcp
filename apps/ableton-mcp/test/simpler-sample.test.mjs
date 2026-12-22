@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 const target={trackId:'track-0',deviceId:'track-0:device-0'};
 async function fixture(t){
   const root=await mkdtemp(join(tmpdir(),'simpler-')),sourcePath=join(root,'tone.wav');await writeFile(sourcePath,'fixture audio');t.after(()=>rm(root,{recursive:true,force:true}));
@@ -59,7 +60,7 @@ test('Simpler tools validate scope, annotations and all-profile routing',async t
   const {service,args}=await fixture(t);
   for(const extra of [{trackId:'return-0'},{deviceId:'track-1:device-0'},{deviceId:'track-0:device-00'},{sourcePath:'relative.wav'},
     {allowReplace:1},{playbackMode:'guess'},{expectedStateVersion:undefined}])await assert.rejects(service.call('load_simpler_sample',{...args,...extra}));
-  const router=createRouter(service),core=createRouter(service,{toolProfile:'core'}),listed=(await router({id:1,method:'tools/list'})).result.tools;
+  const router=createRouter(service),core=createRouter(service,{toolProfile:'core'}),listed=(await listedTools(router));
   assert.equal(listed.find(t=>t.name==='get_simpler_sample_state').annotations.readOnlyHint,true);
   assert.equal(listed.find(t=>t.name==='load_simpler_sample').annotations.destructiveHint,true);
   assert.equal((await core({id:2,method:'tools/call',params:{name:'get_simpler_sample_state',arguments:target}})).error.code,-32601);

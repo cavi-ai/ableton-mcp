@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ToolService } from "../src/tool-service.mjs";
 import { createRouter } from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture() {
   const context = { stateVersion: 4, setFingerprint: "set", trackId: "track-0",
@@ -65,7 +66,7 @@ test("occupied, repeated, source and unknown destinations are refused before any
 test("selection and variation tools are discoverable in core with correct mutation annotations", async () => {
   const { service } = fixture();
   const route = createRouter(service, { toolProfile: "core" });
-  const tools = (await route({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(route));
   assert.equal(tools.find(t => t.name === "get_selection_context")?.annotations.readOnlyHint, true);
   assert.equal(tools.find(t => t.name === "duplicate_midi_clip_variations")?.annotations.readOnlyHint, false);
   const selected = await route({ id: 2, method: "tools/call", params: { name: "get_selection_context", arguments: {} } });

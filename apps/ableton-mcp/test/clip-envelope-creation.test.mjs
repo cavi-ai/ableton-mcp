@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {ToolService} from "../src/tool-service.mjs";
 import {createRouter} from "../src/server.mjs";
 import {validateToolArguments} from "../src/tool-validation.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackId:"track-0",clipId:"track-0:clip-0",deviceId:"track-0:device-0",parameterId:"parameter-1",expectedStateVersion:4,
   points:[{time:0,duration:2,targetDisplay:"200 Hz"},{time:2,duration:2,targetDisplay:"2 kHz"}]};
@@ -31,7 +32,7 @@ test("the envelope contract rejects mixed or oversized points and excludes the t
     assert.throws(()=>validateToolArguments("create_clip_parameter_envelope",{...args,points}));
   }
   const service=new ToolService({bridge:{request:async()=>{throw Error("native refusal");}}}),all=createRouter(service),core=createRouter(service,{toolProfile:"core"});
-  assert.ok((await all({id:1,method:"tools/list"})).result.tools.some(t=>t.name==="create_clip_parameter_envelope"));
+  assert.ok((await listedTools(all)).some(t=>t.name==="create_clip_parameter_envelope"));
   assert.equal((await core({id:2,method:"tools/call",params:{name:"create_clip_parameter_envelope",arguments:args}})).error.code,-32601);
   assert.equal((await all({id:3,method:"tools/call",params:{name:"create_clip_parameter_envelope",arguments:args}})).result.isError,true);
 });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
 import {validateToolArguments} from '../src/tool-validation.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackId:'track-0',clipId:'track-0:clip-0',view:'Session',expectedStateVersion:3,expectedSetFingerprint:'set'};
 function fixture(){let identity='first',writes=0;const service=new ToolService({bridge:{request:async(method,params)=>{
@@ -18,7 +19,7 @@ test('navigation refuses conflicting selectors, wrong Set and incompatible views
  validateToolArguments('show_live_object',args);for(const a of [{...args,deviceId:'track-0:device-0'},{...args,view:'Arranger'},{...args,trackId:'track-00'},{...args,clipId:'track-0:clip-00'}])await assert.rejects(fixture().service.call('show_live_object',a));await assert.rejects(fixture().service.call('show_live_object',{...args,expectedSetFingerprint:'other'}),/Set/);
 });
 test('navigation is an explicit all-profile mutation and retains partial observations',async()=>{
- const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),listed=(await all({id:1,method:'tools/list'})).result.tools.find(t=>t.name==='show_live_object');assert.ok(listed);assert.equal(listed.annotations.readOnlyHint,false);assert.equal(listed.annotations.destructiveHint,true);assert.equal((await core({id:2,method:'tools/call',params:{name:'show_live_object',arguments:args}})).error.code,-32601);
+ const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),listed=(await listedTools(all)).find(t=>t.name==='show_live_object');assert.ok(listed);assert.equal(listed.annotations.readOnlyHint,false);assert.equal(listed.annotations.destructiveHint,true);assert.equal((await core({id:2,method:'tools/call',params:{name:'show_live_object',arguments:args}})).error.code,-32601);
  const service=new ToolService({bridge:{request:async(method,p)=>method==='get_live_navigation_context'?{stateVersion:3,setFingerprint:'set',identityToken:'id',target:{trackId:args.trackId,clipId:args.clipId,view:'Session'},selection:{},views:{},controls:{},deviceViews:[],groupsToReveal:[]}:{stateVersion:4,target:p.before.target,showVerified:false,inspectionRequired:true,error:'view unavailable',selection:{selectedTrack:{id:args.trackId}}}}});
  const p=await service.call('show_live_object',args),r=await service.call('show_live_object',{...args,dryRun:false,confirmationToken:p.confirmation.token,planHash:p.confirmation.planHash});assert.equal(r.observed.inspectionRequired,true);assert.equal(r.observed.error,'view unavailable');
 });

@@ -5,7 +5,7 @@ Ableton MCP runs on one machine, with the privileges of the user who runs Live a
 ## Transport
 
 - The bridge listens on a Unix domain socket, by default `/tmp/cavi-ableton-mcp.sock`. It opens no TCP port.
-- The socket file's permissions come from Live's umask. Any local process that can write to the socket can drive Live. Put it in a private directory if other local users are a concern: set `ABLETON_MCP_BRIDGE_SOCKET` for both Live and the server.
+- After bind, the bridge sets the socket file to mode `0600`. Any local process that can write to the socket can drive Live. Put it in a private directory if other local users are a concern: set `ABLETON_MCP_BRIDGE_SOCKET` for both Live and the server.
 - The server speaks MCP over stdio to the client that launched it. Live control uses the local bridge.
 - This is a trusted local-user boundary. Socket access permits direct bridge commands. Use a private socket directory on shared machines.
 

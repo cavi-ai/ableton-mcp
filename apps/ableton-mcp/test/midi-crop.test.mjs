@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture(){
  const target={trackId:'track-0',clipId:'track-0:clip-0'},before={stateVersion:4,...target,identityToken:'native',cropSupported:true,
@@ -36,7 +37,7 @@ test('unsupported unknown and active recording contexts refuse before crop',asyn
 });
 test('crop is an all-profile destructive writer and rejects invented crop limits',async()=>{
  const f=fixture(),all=createRouter(f.service,{toolProfile:'all'}),core=createRouter(f.service,{toolProfile:'core'});
- const tools=await all({id:1,method:'tools/list'}),crop=tools.result.tools.find(t=>t.name==='crop_midi_clip');assert.ok(crop);assert.equal(crop.annotations.readOnlyHint,false);assert.equal(crop.annotations.destructiveHint,true);
+ const tools=await listedTools(all),crop=tools.find(t=>t.name==='crop_midi_clip');assert.ok(crop);assert.equal(crop.annotations.readOnlyHint,false);assert.equal(crop.annotations.destructiveHint,true);
  assert.equal((await core({id:2,method:'tools/call',params:{name:'crop_midi_clip',arguments:f.args}})).error.code,-32601);
  assert.equal((await all({id:3,method:'tools/call',params:{name:'crop_midi_clip',arguments:{...f.args,startBeats:0}}})).error.code,-32602);
 });

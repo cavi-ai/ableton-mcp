@@ -29,6 +29,18 @@ test("confirmation token rejects a changed plan", () => {
   assert.throws(() => store.consume(issued.token, hashPlan(changed), 2000), /plan hash/);
 });
 
+test("confirmation mismatch policy can keep or burn the token", () => {
+  const changed = { ...plan, changes: [{ id: "p1", value: 0.8 }] };
+  const burned = new ConfirmationStore({ ttlMs: 60000, mismatchPolicy: "burn" });
+  const burnedIssue = burned.issue(plan, 1000);
+  assert.throws(() => burned.consume(burnedIssue.token, hashPlan(changed), 2000), /plan hash/);
+  assert.throws(() => burned.consume(burnedIssue.token, hashPlan(plan), 2001), /unknown/);
+  const kept = new ConfirmationStore({ ttlMs: 60000, mismatchPolicy: "keep" });
+  const keptIssue = kept.issue(plan, 1000);
+  assert.throws(() => kept.consume(keptIssue.token, hashPlan(changed), 2000), /plan hash/);
+  assert.equal(kept.consume(keptIssue.token, hashPlan(plan), 2001).method, plan.method);
+});
+
 test("file confirmation survives a new process boundary and is consumed once", async () => {
   assert.equal(typeof confirmations.FileConfirmationStore, "function");
   const root = await mkdtemp(join(tmpdir(), "ableton-confirmations-"));
@@ -42,6 +54,20 @@ test("file confirmation survives a new process boundary and is consumed once", a
   const consumer = new confirmations.FileConfirmationStore({ directory: root, ttlMs: 60000 });
   assert.equal(consumer.consume(issued.token, hashPlan(plan), 2000).method, plan.method);
   assert.throws(() => issuer.consume(issued.token, hashPlan(plan), 2001), /unknown/);
+});
+
+test("file confirmation mismatch policy can keep or burn the token", async () => {
+  const changed = { ...plan, changes: [{ id: "p1", value: 0.8 }] };
+  const burnedRoot = await mkdtemp(join(tmpdir(), "ableton-confirmations-burn-"));
+  const burned = new confirmations.FileConfirmationStore({ directory: burnedRoot, ttlMs: 60000, mismatchPolicy: "burn" });
+  const burnedIssue = burned.issue(plan, 1000);
+  assert.throws(() => burned.consume(burnedIssue.token, hashPlan(changed), 2000), /plan hash/);
+  assert.throws(() => burned.consume(burnedIssue.token, hashPlan(plan), 2001), /unknown/);
+  const keptRoot = await mkdtemp(join(tmpdir(), "ableton-confirmations-keep-"));
+  const kept = new confirmations.FileConfirmationStore({ directory: keptRoot, ttlMs: 60000, mismatchPolicy: "keep" });
+  const keptIssue = kept.issue(plan, 1000);
+  assert.throws(() => kept.consume(keptIssue.token, hashPlan(changed), 2000), /plan hash/);
+  assert.equal(kept.consume(keptIssue.token, hashPlan(plan), 2001).method, plan.method);
 });
 
 test("file confirmation rejects expired and altered plans across instances", async () => {

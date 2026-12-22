@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture(){
  const calls=[],args={trackId:'track-0',clipId:'track-0:clip-0',durationSeconds:2,expectedStateVersion:4};
@@ -47,10 +48,10 @@ test('reconnect lists holds and early release uses stable native finish context'
 
 test('hold tools validate at the MCP boundary and leave the core profile unchanged',async()=>{
  const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
- const tools=(await all({id:1,method:'tools/list'})).result.tools;
+ const tools=(await listedTools(all));
  for(const name of ['hold_session_clip','get_session_clip_hold','finish_session_clip_hold'])assert.ok(tools.some(t=>t.name===name));
  assert.equal(tools.find(t=>t.name==='get_session_clip_hold').annotations.readOnlyHint,true);
- assert.ok(!(await core({id:2,method:'tools/list'})).result.tools.some(t=>t.name==='hold_session_clip'));
+ assert.ok(!(await listedTools(core)).some(t=>t.name==='hold_session_clip'));
  const callsBeforeInvalid=f.calls.length;
  const result=await all({id:3,method:'tools/call',params:{name:'hold_session_clip',arguments:{...f.args,durationSeconds:9}}});
  assert.equal(result.error.code,-32602);assert.equal(f.calls.length,callsBeforeInvalid);

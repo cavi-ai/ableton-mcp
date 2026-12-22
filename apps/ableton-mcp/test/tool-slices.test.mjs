@@ -5,6 +5,7 @@ import { createRouter, sessionLogLine } from "../src/server.mjs";
 import { listSliceCatalog, sessionSelection, toolSlices, sliceResourceUris } from "../src/tool-slices.mjs";
 import { runCli } from "../src/cli.mjs";
 import { ToolService } from "../src/tool-service.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const stockRoles = {
   arrange: ["observe", "arrangement", "transport"],
@@ -38,8 +39,8 @@ test("a slice session advertises only its union and refuses hidden tools, prompt
     call: async () => { calls += 1; return { stateVersion: 1, tracks: [], ok: true }; },
     readResource: async (uri) => ({ uri })
   }, { toolSlices: ["observe", "drums"] });
-  const listed = await route({ id: 1, method: "tools/list" });
-  const names = new Set(listed.result.tools.map((tool) => tool.name));
+  const listed = await listedTools(route);
+  const names = new Set(listed.map((tool) => tool.name));
   assert.equal(names.has("get_live_state"), true);
   assert.equal(names.has("plan_drum_pattern"), true);
   assert.equal(names.has("set_tempo"), false);
@@ -70,8 +71,8 @@ test("an exact tool session advertises only the named tools and refuses everythi
     readResource: async (uri) => ({ uri })
   };
   const route = createRouter(service, sessionSelection({ ABLETON_MCP_TOOLS: "list_tracks, set_tempo" }));
-  const listed = await route({ id: 1, method: "tools/list" });
-  assert.deepEqual(listed.result.tools.map((tool) => tool.name).sort(), ["list_tracks", "set_tempo"]);
+  const listed = await listedTools(route);
+  assert.deepEqual(listed.map((tool) => tool.name).sort(), ["list_tracks", "set_tempo"]);
   const hidden = await route({ id: 2, method: "tools/call", params: { name: "get_live_state", arguments: {} } });
   assert.equal(hidden.error.code, -32601);
   assert.equal(calls, 0);
@@ -96,7 +97,7 @@ test("an exact tool session advertises only the named tools and refuses everythi
 test("stock role unions stay inside the core discovery budget", async () => {
   for (const [role, slices] of Object.entries(stockRoles)) {
     const route = createRouter({ call: async () => ({}) }, { toolSlices: slices });
-    const tools = (await route({ id: 1, method: "tools/list" })).result.tools;
+    const tools = (await listedTools(route));
     const bytes = Buffer.byteLength(JSON.stringify(tools));
     assert.ok(tools.length <= 63, `${role} advertises ${tools.length} tools`);
     assert.ok(bytes <= 57000, `${role} catalog is ${bytes} bytes`);
@@ -115,7 +116,7 @@ test("unknown, duplicate, and mixed session selectors fail before routing", () =
 
 test("legacy profiles advertise the full catalog and no prompts", async () => {
   const all = createRouter({ call: async () => ({}) });
-  const tools = (await all({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(all));
   assert.equal(tools.length, Object.keys(toolContracts).length);
   const prompts = await all({ id: 2, method: "prompts/list" });
   assert.deepEqual(prompts.result.prompts, []);

@@ -126,6 +126,17 @@ class RequestLifecycleTests(unittest.TestCase):
         self.assertFalse(any(cue.name == "Expired" for cue in self.surface.document.cue_points))
         self.assertFalse(self.bridge.deferred_request)
 
+    def test_handler_exception_reports_unknown_outcome(self):
+        self.send({"id": "read", "method": "get_live_state", "params": {},
+                   "deadlineUnixMs": time.time() * 1000 + 5000})
+        self.queued()
+        with patch("bridge.dispatch_request", side_effect=RuntimeError("boom")):
+            self.bridge.drain()
+        response = self.response()
+        self.assertEqual(response["error"]["code"], "BRIDGE_REQUEST_FAILED")
+        self.assertEqual(response["error"]["outcome"], "unknown")
+        self.assertEqual(response["error"]["message"], "boom")
+
     def test_native_queue_capacity_is_bounded_and_overflow_never_enqueues(self):
         self.send(*(self.mutation(id=str(index)) for index in range(257)))
         result = self.response()

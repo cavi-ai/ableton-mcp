@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 const target={trackId:'track-0',deviceId:'track-0:device-0',destinationTrackId:'track-1',destinationClipId:'track-1:clip-0'};
 function fixture(){
   const before={stateVersion:4,...target,identityToken:'native-a',canExport:true,loopLength:8,tempo:120,
@@ -35,7 +36,7 @@ test('Looper export exposes conservative partial receipts and all-profile workfl
   const {service,receipt,args}=fixture(),plan=await service.call('export_looper_clip',args);
   receipt.clipCreatedVerified=false;receipt.verificationError='Inspect the destination before retrying';
   assert.equal((await service.call('export_looper_clip',execute(args,plan))).observed.clipCreatedVerified,false);
-  const router=createRouter(service),listed=(await router({id:1,method:'tools/list'})).result.tools;
+  const router=createRouter(service),listed=(await listedTools(router));
   assert.equal(listed.find(t=>t.name==='get_looper_export_context').annotations.readOnlyHint,true);
   assert.equal(listed.find(t=>t.name==='export_looper_clip').annotations.destructiveHint,true);
 });

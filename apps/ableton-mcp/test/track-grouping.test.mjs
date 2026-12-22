@@ -5,6 +5,7 @@ import {createRouter} from '../src/server.mjs';
 import {validateToolArguments} from '../src/tool-validation.mjs';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 test('native window inventory includes omitted document and focused modal windows',async()=>{
  const context={};runInNewContext(await readFile(new URL('../src/live-track-grouping.js',import.meta.url),'utf8'),context);
@@ -70,5 +71,5 @@ test('a successful truncated receipt cannot satisfy a larger requested grouping'
  const f=fixture(),original=f.bridge.request,request={...args,trackIds:['track-2','track-3','track-4']};f.bridge.request=async(...a)=>{const r=await original(...a);if(a[0]==='get_track_grouping_source')r.targets.push({trackId:'track-4',name:'Part 2',uiPath:'.Track[4]',contentSha256:'content'});return r;};const p=await f.service.call('group_tracks',request),r=await f.service.call('group_tracks',{...request,dryRun:false,confirmationToken:p.confirmation.token,planHash:p.confirmation.planHash});assert.equal(r.groupVerified,false);
 });
 test('grouping and recovery tools are available only in all profile',async()=>{
- const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),tools=(await all({id:1,method:'tools/list'})).result.tools;assert.equal(tools.find(t=>t.name==='get_track_grouping_status').annotations.readOnlyHint,true);assert.equal(tools.find(t=>t.name==='group_tracks').annotations.readOnlyHint,false);assert.equal((await core({id:2,method:'tools/call',params:{name:'group_tracks',arguments:args}})).error.code,-32601);
+ const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),tools=(await listedTools(all));assert.equal(tools.find(t=>t.name==='get_track_grouping_status').annotations.readOnlyHint,true);assert.equal(tools.find(t=>t.name==='group_tracks').annotations.readOnlyHint,false);assert.equal((await core({id:2,method:'tools/call',params:{name:'group_tracks',arguments:args}})).error.code,-32601);
 });
