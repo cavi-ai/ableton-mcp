@@ -70,9 +70,7 @@ function listedTools(profile) {
     .map((name) => advertiseTool(name, profile === "core"));
 }
 
-function pageTools(tools, cursor, pageSize) {
-  const start = cursor === undefined || cursor === null || cursor === "" ? 0 : Number(cursor);
-  if (!Number.isInteger(start) || start < 0) throw Object.assign(new Error("tools/list cursor is invalid"), { code: -32602 });
+function pageTools(tools, start, pageSize) {
   const page = tools.slice(start, start + pageSize);
   const next = start + pageSize;
   return next < tools.length ? { tools: page, nextCursor: String(next) } : { tools: page };
@@ -124,6 +122,7 @@ export function createRouter(service, options = {}) {
   const surface = sessionSurface(options.toolProfile === undefined && options.toolSlices === undefined && options.toolNames === undefined
     ? { toolProfile: "all" } : options);
   const tools = surface.tools;
+  let discovery;
   const visibleToolNames = new Set(tools.map((tool) => tool.name));
   const listedResources = surface.resourceUris.filter((uri) => !uri.includes("{"))
     .map((uri) => ({ uri, name: uri, mimeType: "application/json" }));
@@ -153,9 +152,14 @@ export function createRouter(service, options = {}) {
         result = { contents: [{ uri: params.uri, text: JSON.stringify(value), mimeType: "application/json" }] };
       }
       else if (method === "tools/list") {
-        const listed = surface.examples && typeof service.discoveryExamples === "function"
-          ? withDiscoveryExamples(tools, await service.discoveryExamples()) : tools;
-        result = pageTools(listed, params.cursor, toolsListPageSize());
+        const start = params.cursor === undefined || params.cursor === null || params.cursor === "" ? 0 : Number(params.cursor);
+        if (!Number.isInteger(start) || start < 0)
+          throw Object.assign(new Error("tools/list cursor is invalid"), { code: -32602 });
+        result = pageTools(tools, start, toolsListPageSize());
+        if (result.tools.length && surface.examples && typeof service.discoveryExamples === "function") {
+          if (!discovery || start === 0) discovery = service.discoveryExamples();
+          result.tools = withDiscoveryExamples(result.tools, await discovery);
+        }
       }
       else if (method === "tools/call") {
         if (typeof params.name !== "string" || !params.name) {

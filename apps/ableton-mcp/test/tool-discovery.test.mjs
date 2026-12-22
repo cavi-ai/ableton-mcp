@@ -6,17 +6,24 @@ import { toolContracts } from "../src/tool-contracts.mjs";
 import { plannedResult } from "./fixtures/tool-results.mjs";
 import { listedTools } from "./fixtures/list-tools.mjs";
 
-test("tools/list pages the catalog with nextCursor", async () => {
+test("tools/list reuses discovery reads across pages and refreshes on a new listing", async () => {
   const previous = process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE;
   process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE = "2";
   try {
-    const route = createRouter(new ToolService({}), { toolProfile: "all" });
+    let reads = 0;
+    const route = createRouter({ discoveryExamples: async () => { reads++; return {}; } }, { toolProfile: "all" });
+    const invalid = await route({ id: 0, method: "tools/list", params: { cursor: "invalid" } });
+    assert.equal(invalid.error.code, -32602);
+    assert.equal(reads, 0);
     const first = await route({ id: 1, method: "tools/list" });
     assert.equal(first.result.tools.length, 2);
     assert.equal(typeof first.result.nextCursor, "string");
     const second = await route({ id: 2, method: "tools/list", params: { cursor: first.result.nextCursor } });
     assert.equal(second.result.tools.length, 2);
     assert.notEqual(second.result.tools[0].name, first.result.tools[0].name);
+    assert.equal(reads, 1);
+    await route({ id: 3, method: "tools/list" });
+    assert.equal(reads, 2);
   } finally {
     if (previous === undefined) delete process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE;
     else process.env.ABLETON_MCP_TOOLS_LIST_PAGE_SIZE = previous;

@@ -16,9 +16,10 @@ export function bridgeFailureDetails(error) {
 }
 
 export class UnixBridgeClient {
-  constructor(socketPath, { timeoutMs = 5000 } = {}) {
+  constructor(socketPath, { timeoutMs = 5000, maxBytes } = {}) {
     this.socketPath = socketPath;
     this.timeoutMs = timeoutMs;
+    this.maxBytes = maxBytes;
   }
 
   request(method, params = {}, options = {}) {
@@ -80,7 +81,7 @@ export class UnixBridgeClient {
       socket.on("data", (chunk) => {
         if (settled) return;
         try {
-          const decoded = decodeBridgeLines(Buffer.concat([buffer, chunk]));
+          const decoded = decodeBridgeLines(Buffer.concat([buffer, chunk]), { maxBytes: this.maxBytes });
           buffer = decoded.remainder;
           for (const message of decoded.messages) {
             if (message.id === handshakeId && !transmitted) {

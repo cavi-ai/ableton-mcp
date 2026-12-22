@@ -110,7 +110,18 @@ class SocketListenerTests(unittest.TestCase):
                 bridge.thread.join(2)
                 self.assertFalse(bridge.thread.is_alive())
 
-    def test_second_bridge_does_not_steal_a_live_socket(self):
+    def test_second_bridge_cannot_steal_a_socket_between_bind_and_listen(self):
+        original_socket = socket.socket
+        bound, allow_listen, listening = threading.Event(), threading.Event(), threading.Event()
+
+        class DelayedListener(original_socket):
+            def listen(self, backlog):
+                bound.set()
+                if not allow_listen.wait(3):
+                    raise socket.timeout()
+                super().listen(backlog)
+                listening.set()
+
         class Surface:
             def song(self):
                 return Song()
@@ -132,22 +143,29 @@ class SocketListenerTests(unittest.TestCase):
             second = SocketBridge(Surface(), path)
             client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
-                first.start()
-                deadline = time.monotonic() + 2
-                while not os.path.exists(path) and time.monotonic() < deadline:
-                    time.sleep(.005)
-                second.start()
-                second.thread.join(1)
+                with patch("bridge.socket.socket", DelayedListener):
+                    first.start()
+                    self.assertTrue(bound.wait(2))
+                    identity = os.lstat(path).st_ino
+                    second.start()
+                    second.thread.join(1)
+                    self.assertFalse(second.thread.is_alive())
+                    second.stop()
+                    self.assertEqual(os.lstat(path).st_ino, identity)
+                    allow_listen.set()
+                    self.assertTrue(listening.wait(2))
                 client.settimeout(1)
                 client.connect(path)
                 client.sendall(encode_message({"id": "hello", "method": "get_bridge_protocol"}))
                 self.assertEqual(receive(client)["result"]["version"], 2)
             finally:
+                allow_listen.set()
                 client.close()
                 second.stop()
                 first.stop()
                 first.thread.join(2)
                 second.thread.join(2)
+            self.assertFalse(os.path.exists(path))
 
     def test_client_cap_closes_extra_connections(self):
         previous = os.environ.get("ABLETON_MCP_BRIDGE_MAX_CLIENTS")

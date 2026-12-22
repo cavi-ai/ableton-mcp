@@ -20,11 +20,15 @@ const saveMenuScript = `function run(argv){
 }`;
 
 export class MacLiveSetHost {
-  constructor({ platform = process.platform, run = execFileAsync, appPath, bridgeSocketPath } = {}) {
+  constructor({ platform = process.platform, run = execFileAsync, appPath, bridgeSocketPath, bridgeLimits } = {}) {
     this.platform = platform;
     this.run = run;
     this.configuredAppPath = appPath;
     this.bridgeSocketPath = bridgeSocketPath;
+    this.bridgeEnvironment = {
+      ...(bridgeSocketPath ? { ABLETON_MCP_BRIDGE_SOCKET: bridgeSocketPath } : {}),
+      ...bridgeLimits
+    };
   }
 
   #requireMac() {
@@ -81,7 +85,7 @@ export class MacLiveSetHost {
     if (((await stat(binary.path, { bigint: true })).mode & 0o111n) === 0n)
       throw new Error("Ableton Live binary is not executable");
     return { app: { path, executable: binary.path, version: metadata.CFBundleShortVersionString ?? null, infoFile, binary },
-      running: await this.runningProcesses(), environment: this.bridgeSocketPath ? { ABLETON_MCP_BRIDGE_SOCKET: this.bridgeSocketPath } : {} };
+      running: await this.runningProcesses(), environment: { ...this.bridgeEnvironment } };
   }
 
   async runningProcesses() {
@@ -251,7 +255,7 @@ export class MacLiveSetHost {
 
   async open(appPath, path, { launch = false } = {}) {
     this.#requireMac();
-    const environment = launch && this.bridgeSocketPath ? ["--env", `ABLETON_MCP_BRIDGE_SOCKET=${this.bridgeSocketPath}`] : [];
+    const environment = launch ? Object.entries(this.bridgeEnvironment).flatMap(([name, value]) => ["--env", `${name}=${value}`]) : [];
     await this.run("/usr/bin/open", [...(launch ? ["-n"] : []), "-a", appPath, ...environment, path]);
   }
 

@@ -6,7 +6,7 @@ import time
 
 BRIDGE_PROTOCOL = {"version": 2, "requestDeadlines": True, "requestCancellation": True}
 
-DEFAULT_MAX_FRAME_BYTES = 1048576
+DEFAULT_MAX_FRAME_BYTES = 4 * 1024 * 1024
 DEFAULT_MAX_CLIENTS = 8
 DEFAULT_DRAIN_BUDGET = 8
 

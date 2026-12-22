@@ -7,6 +7,7 @@ import { SnapshotLibrary } from "./snapshot-library.mjs";
 import { join } from "node:path";
 import { BrowserMetadataLibrary } from "./browser-metadata-library.mjs";
 import { MacLiveSetHost } from "./live-set-host.mjs";
+import { bridgeLaunchLimits } from "./runtime-limits.mjs";
 
 const emptyCatalog = {
   configured: false,
@@ -22,16 +23,18 @@ const emptyCatalog = {
 };
 
 export function createConfiguredService(environment = process.env, { persistentConfirmations = false } = {}) {
-  const { catalogPath, socketPath, confirmationDirectory, snapshotDirectory, browserMetadataPath, spliceRoots, liveAppPath, confirmationMismatch } = resolveRuntimeConfig(environment);
+  const { catalogPath, socketPath, confirmationDirectory, snapshotDirectory, browserMetadataPath, spliceRoots,
+    liveAppPath, confirmationMismatch, maxFrameBytes } = resolveRuntimeConfig(environment);
+  const bridgeLimits = bridgeLaunchLimits(environment, maxFrameBytes);
   const catalog = catalogPath ? Catalog.open(catalogPath) : emptyCatalog;
-  const bridge = new UnixBridgeClient(socketPath);
+  const bridge = new UnixBridgeClient(socketPath, { maxBytes: maxFrameBytes });
   const confirmations = persistentConfirmations
     ? new FileConfirmationStore({ directory: confirmationDirectory, mismatchPolicy: confirmationMismatch })
     : undefined;
   let browserLibrary;
   const browserMetadata = () => (browserLibrary ??= new BrowserMetadataLibrary({ path: browserMetadataPath }));
   const service = new ToolService({ bridge, catalog, confirmations, spliceRoots, generationQueuePath: catalogPath,
-      liveSetHost: new MacLiveSetHost({ appPath: liveAppPath, bridgeSocketPath: socketPath }),
+      liveSetHost: new MacLiveSetHost({ appPath: liveAppPath, bridgeSocketPath: socketPath, bridgeLimits }),
       snapshotLibrary: new SnapshotLibrary({ directory: snapshotDirectory }),
       groupSystemLibrary: new SnapshotLibrary({ directory: join(snapshotDirectory, "group-systems"),
         formats: ["cavi-group-system-v1"] }),

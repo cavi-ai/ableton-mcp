@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm, realpath, symlink } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MacLiveSetHost } from "../src/live-set-host.mjs";
+import { createConfiguredService } from "../src/runtime.mjs";
 
 const focusing = args => args[2].endsWith("/live-app-focus.js");
 
@@ -71,13 +72,25 @@ test("launch context verifies the configured app and observes Live processes wit
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test("cold opening passes the configured bridge socket through Launch Services", async () => {
+test("cold opening passes the configured bridge socket and limits through Launch Services", async t => {
   const calls = [];
-  const host = new MacLiveSetHost({ platform: "darwin", bridgeSocketPath: "/tmp/custom bridge.sock",
-    run: async (...args) => { calls.push(args); } });
+  const runtime = createConfiguredService({
+    ABLETON_MCP_BRIDGE_SOCKET: "/tmp/custom bridge.sock",
+    ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES: "2097152",
+    ABLETON_MCP_BRIDGE_MAX_CLIENTS: "3",
+    ABLETON_MCP_BRIDGE_DRAIN_BUDGET: "5"
+  });
+  t.after(runtime.close);
+  const { bridge, liveSetHost: host } = runtime.service;
+  host.platform = "darwin";
+  host.run = async (...args) => { calls.push(args); };
+  assert.equal(bridge.maxBytes, 2097152);
   await host.open("/Applications/Live.app", "/tmp/Song.als", { launch: true });
-  assert.deepEqual(calls[0], ["/usr/bin/open", ["-n", "-a", "/Applications/Live.app", "--env",
-    "ABLETON_MCP_BRIDGE_SOCKET=/tmp/custom bridge.sock", "/tmp/Song.als"]]);
+  assert.deepEqual(calls[0], ["/usr/bin/open", ["-n", "-a", "/Applications/Live.app",
+    "--env", "ABLETON_MCP_BRIDGE_SOCKET=/tmp/custom bridge.sock",
+    "--env", "ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES=2097152",
+    "--env", "ABLETON_MCP_BRIDGE_MAX_CLIENTS=3",
+    "--env", "ABLETON_MCP_BRIDGE_DRAIN_BUDGET=5", "/tmp/Song.als"]]);
 });
 
 

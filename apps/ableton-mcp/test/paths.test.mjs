@@ -17,7 +17,7 @@ test("runtime configuration defaults the socket and treats the catalog as option
   const config = resolveRuntimeConfig({}, { platform: "darwin", home: "/Users/test" });
   assert.equal(config.socketPath, "/tmp/cavi-ableton-mcp.sock");
   assert.equal(config.catalogPath, undefined);
-  assert.equal(config.maxFrameBytes, 1048576);
+  assert.equal(config.maxFrameBytes, 4 * 1024 * 1024);
   assert.equal(config.toolsListPageSize, 63);
   assert.equal(config.confirmationMismatch, "keep");
   assert.equal(config.browserMetadataPath, "/Users/test/.cavi/ableton-mcp/browser-metadata.sqlite");
