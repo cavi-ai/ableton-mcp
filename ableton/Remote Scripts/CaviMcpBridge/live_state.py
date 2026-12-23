@@ -2,9 +2,9 @@
 import os
 
 try:
-    from .bridge import BRIDGE_VERSION, CAPABILITIES
+    from .live_helpers import BRIDGE_VERSION, CAPABILITIES
 except ImportError:
-    from bridge import BRIDGE_VERSION, CAPABILITIES
+    from live_helpers import BRIDGE_VERSION, CAPABILITIES
 
 
 def read(song, state_version, application, fingerprint):

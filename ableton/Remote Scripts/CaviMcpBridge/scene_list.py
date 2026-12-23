@@ -1,8 +1,8 @@
 """Read-only scene listing."""
 try:
-    from .bridge import _scene_record
+    from .live_helpers import _scene_record
 except ImportError:
-    from bridge import _scene_record
+    from live_helpers import _scene_record
 
 
 def read(song, state_version):

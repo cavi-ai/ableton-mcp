@@ -2,10 +2,10 @@
 import copy
 try:
     from . import track_arming
-    from .bridge import _track, _track_routing, _routing_option, _undo_step
+    from .live_helpers import _track, _track_routing, _routing_option, _undo_step
 except ImportError:
     import track_arming
-    from bridge import _track, _track_routing, _routing_option, _undo_step
+    from live_helpers import _track, _track_routing, _routing_option, _undo_step
 
 
 FIELDS = {

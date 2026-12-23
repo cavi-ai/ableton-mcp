@@ -4,10 +4,12 @@ import math
 import re
 import uuid
 try:
-    from .bridge import _track, _clip_reference, _clip_timing, _audio_clip_state, _set_fingerprint, _arrangement_clip_record, _apply_clip_timing
+    from .clip_timing import _apply_clip_timing
+    from .live_helpers import _track, _clip_reference, _clip_timing, _audio_clip_state, _set_fingerprint, _arrangement_clip_record
     from .midi_note_removal import _notes, _flag
 except ImportError:
-    from bridge import _track, _clip_reference, _clip_timing, _audio_clip_state, _set_fingerprint, _arrangement_clip_record, _apply_clip_timing
+    from clip_timing import _apply_clip_timing
+    from live_helpers import _track, _clip_reference, _clip_timing, _audio_clip_state, _set_fingerprint, _arrangement_clip_record
     from midi_note_removal import _notes, _flag
 
 _song = None

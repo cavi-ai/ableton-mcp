@@ -2,11 +2,11 @@
 import math
 import re
 try:
-    from .bridge import _midi_clip, _track, _midi_note_record, _undo_step
+    from .live_helpers import _midi_clip, _track, _midi_note_record, _undo_step
     from .midi_note_removal import context as _source_context
     from .midi_note_selection import validate as _validate_selection
 except ImportError:
-    from bridge import _midi_clip, _track, _midi_note_record, _undo_step
+    from live_helpers import _midi_clip, _track, _midi_note_record, _undo_step
     from midi_note_removal import context as _source_context
     from midi_note_selection import validate as _validate_selection
 

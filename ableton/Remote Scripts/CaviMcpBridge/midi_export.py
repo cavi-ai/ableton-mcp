@@ -2,9 +2,9 @@
 import os
 import uuid
 try:
-    from .bridge import _track, _midi_clip, _clip_timing, _midi_note_record, _set_fingerprint
+    from .live_helpers import _track, _midi_clip, _clip_timing, _midi_note_record, _set_fingerprint
 except ImportError:
-    from bridge import _track, _midi_clip, _clip_timing, _midi_note_record, _set_fingerprint
+    from live_helpers import _track, _midi_clip, _clip_timing, _midi_note_record, _set_fingerprint
 
 _song = None
 _identities = {}

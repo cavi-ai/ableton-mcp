@@ -1,9 +1,11 @@
 """Read rack controls and resolve mappings by native parameter identity."""
 
 try:
-    from .bridge import _device, _device_owner, _device_record, _parameter_record, _transport_recording_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _device, _device_owner, _device_record, _parameter_record
 except ImportError:
-    from bridge import _device, _device_owner, _device_record, _parameter_record, _transport_recording_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _device, _device_owner, _device_record, _parameter_record
 
 
 def context(song, params, state_version):

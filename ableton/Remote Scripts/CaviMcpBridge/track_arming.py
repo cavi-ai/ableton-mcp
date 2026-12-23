@@ -3,10 +3,10 @@ import copy
 import re
 import uuid
 try:
-    from .bridge import _device_owner, _track, _routing_option, _undo_step
+    from .live_helpers import _device_owner, _track, _routing_option, _undo_step
     from .clip_mute import _flag
 except ImportError:
-    from bridge import _device_owner, _track, _routing_option, _undo_step
+    from live_helpers import _device_owner, _track, _routing_option, _undo_step
     from clip_mute import _flag
 
 _song = None

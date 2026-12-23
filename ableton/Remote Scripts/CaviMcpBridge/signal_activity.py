@@ -100,9 +100,9 @@ def _track_record(track_id, track):
 
 def snapshot(song, params, state_version):
     try:
-        from .bridge import _device_owner
+        from .live_helpers import _device_owner
     except ImportError:
-        from bridge import _device_owner
+        from live_helpers import _device_owner
     batch = "trackIds" in params
     if batch:
         ids = params["trackIds"]

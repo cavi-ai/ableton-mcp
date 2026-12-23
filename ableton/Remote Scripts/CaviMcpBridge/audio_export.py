@@ -2,11 +2,13 @@
 import uuid
 
 try:
-    from .bridge import dispatch_request, _track_record, _set_mixer, _send_records, _track_routing, _track_midi_routing
+    from .live_state import read as _live_state
+    from .live_helpers import _track_record, _send_records, _track_routing, _track_midi_routing, _set_fingerprint, _set_mixer
     from .crossfader import context as crossfader_context
     from .panning import context as panning_context
 except ImportError:
-    from bridge import dispatch_request, _track_record, _set_mixer, _send_records, _track_routing, _track_midi_routing
+    from live_state import read as _live_state
+    from live_helpers import _track_record, _send_records, _track_routing, _track_midi_routing, _set_fingerprint, _set_mixer
     from crossfader import context as crossfader_context
     from panning import context as panning_context
 
@@ -38,7 +40,7 @@ def source(song, version):
     identity = (song, tuple(song.tracks), tuple(song.return_tracks), song.master_track)
     if _identity != identity:
         _identity, _token = identity, str(uuid.uuid4())
-    live = dispatch_request(song, {"method": "get_live_state", "params": {}}, version)
+    live = _live_state(song, version, None, _set_fingerprint(song))
     render_targets = []
     for track_id, track in [*[(f'track-{i}', track) for i, track in enumerate(song.tracks)],
                             *[(f'return-{i}', track) for i, track in enumerate(song.return_tracks)]]:

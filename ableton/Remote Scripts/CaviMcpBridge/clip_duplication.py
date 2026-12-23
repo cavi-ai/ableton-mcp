@@ -4,9 +4,9 @@ import re
 import uuid
 
 try:
-    from .bridge import _clip_slot, _clip_reference, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint, _undo_step, _clip_list
+    from .live_helpers import _clip_slot, _clip_reference, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint, _undo_step, _clip_list
 except ImportError:
-    from bridge import _clip_slot, _clip_reference, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint, _undo_step, _clip_list
+    from live_helpers import _clip_slot, _clip_reference, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint, _undo_step, _clip_list
 
 _song = None
 _identities = {}

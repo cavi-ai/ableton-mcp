@@ -3,9 +3,11 @@ import re
 import uuid
 
 try:
-    from .bridge import _device_owner, _clip_reference, _selection_context, _set_fingerprint, _undo_step
+    from .selection_context import read as _selection_context
+    from .live_helpers import _device_owner, _clip_reference, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _device_owner, _clip_reference, _selection_context, _set_fingerprint, _undo_step
+    from selection_context import read as _selection_context
+    from live_helpers import _device_owner, _clip_reference, _set_fingerprint, _undo_step
 
 _identities = {}
 _object_id = re.compile(r'(?:master|(?:track|return|scene)-(?:0|[1-9][0-9]*)|track-(?:0|[1-9][0-9]*):(?:clip|arrangement-clip)-(?:0|[1-9][0-9]*))')

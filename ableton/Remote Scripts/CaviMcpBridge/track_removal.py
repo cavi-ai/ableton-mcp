@@ -3,11 +3,11 @@ import copy
 import re
 import uuid
 try:
-    from .bridge import _track_state_snapshot,_device_chain_snapshot,_undo_step,_set_fingerprint
+    from .live_helpers import _track_state_snapshot, _device_chain_snapshot, _undo_step, _set_fingerprint
     from .track_grouping import _material,_budget,_controls,_parent,_ancestors,_global,_sidechain_controls,_auxiliary_routing,_hash
     from .midi_note_removal import _flag
 except ImportError:
-    from bridge import _track_state_snapshot,_device_chain_snapshot,_undo_step,_set_fingerprint
+    from live_helpers import _track_state_snapshot, _device_chain_snapshot, _undo_step, _set_fingerprint
     from track_grouping import _material,_budget,_controls,_parent,_ancestors,_global,_sidechain_controls,_auxiliary_routing,_hash
     from midi_note_removal import _flag
 

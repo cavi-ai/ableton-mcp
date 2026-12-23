@@ -5,9 +5,11 @@ import os
 import re
 import uuid
 try:
-    from .bridge import _device, _device_owner, _snapshot_device, _set_fingerprint, _selection_context
+    from .selection_context import read as _selection_context
+    from .live_helpers import _device, _device_owner, _snapshot_device, _set_fingerprint
 except ImportError:
-    from bridge import _device, _device_owner, _snapshot_device, _set_fingerprint, _selection_context
+    from selection_context import read as _selection_context
+    from live_helpers import _device, _device_owner, _snapshot_device, _set_fingerprint
 
 _song = None
 _identities = {}

@@ -5,10 +5,10 @@ import math
 import uuid
 try:
     from . import track_freeze
-    from .bridge import _track, _track_record, _track_state_snapshot, _track_routing
+    from .live_helpers import _track, _track_record, _track_state_snapshot, _track_routing
 except ImportError:
     import track_freeze
-    from bridge import _track, _track_record, _track_state_snapshot, _track_routing
+    from live_helpers import _track, _track_record, _track_state_snapshot, _track_routing
 
 _song = None
 _identities = {}

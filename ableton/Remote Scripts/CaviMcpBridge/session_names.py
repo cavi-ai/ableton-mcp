@@ -2,9 +2,9 @@
 import re
 import uuid
 try:
-    from .bridge import _undo_step
+    from .live_helpers import _undo_step
 except ImportError:
-    from bridge import _undo_step
+    from live_helpers import _undo_step
 
 _song = None
 _identities = {}

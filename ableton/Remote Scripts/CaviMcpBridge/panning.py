@@ -4,9 +4,9 @@ import re
 import uuid
 
 try:
-    from .bridge import _device_owner, _set_fingerprint, _parameter_automation_state, _track_type, _undo_step
+    from .live_helpers import _device_owner, _set_fingerprint, _parameter_automation_state, _track_type, _undo_step
 except ImportError:
-    from bridge import _device_owner, _set_fingerprint, _parameter_automation_state, _track_type, _undo_step
+    from live_helpers import _device_owner, _set_fingerprint, _parameter_automation_state, _track_type, _undo_step
 
 MODES = {'stereo': 0, 'splitStereo': 1}
 CONTROLS = {'pan': 'panning', 'left': 'left_split_stereo', 'right': 'right_split_stereo'}

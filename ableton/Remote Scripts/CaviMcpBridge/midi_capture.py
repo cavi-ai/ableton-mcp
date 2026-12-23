@@ -4,13 +4,13 @@ import json
 import uuid
 
 try:
-    from .bridge import (_clip_list, _clip_timing, _midi_note_record, _track_routing,
-                         _track_midi_routing, _transport_recording_context,
-                         _song_musical_context, _set_fingerprint)
+    from .transport_recording_context import read as _transport_recording_context
+    from .song_musical_context import read as _song_musical_context
+    from .live_helpers import _clip_list, _clip_timing, _midi_note_record, _track_routing, _track_midi_routing, _set_fingerprint
 except ImportError:
-    from bridge import (_clip_list, _clip_timing, _midi_note_record, _track_routing,
-                        _track_midi_routing, _transport_recording_context,
-                        _song_musical_context, _set_fingerprint)
+    from transport_recording_context import read as _transport_recording_context
+    from song_musical_context import read as _song_musical_context
+    from live_helpers import _clip_list, _clip_timing, _midi_note_record, _track_routing, _track_midi_routing, _set_fingerprint
 
 _identity = None
 _token = None

@@ -2,9 +2,9 @@
 import re
 import uuid
 try:
-    from .bridge import _track, _clip_slot, _clip_reference, _set_fingerprint
+    from .live_helpers import _track, _clip_slot, _clip_reference, _set_fingerprint
 except ImportError:
-    from bridge import _track, _clip_slot, _clip_reference, _set_fingerprint
+    from live_helpers import _track, _clip_slot, _clip_reference, _set_fingerprint
 
 _song = None
 _identities = {}

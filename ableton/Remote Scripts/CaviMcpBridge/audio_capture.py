@@ -5,9 +5,9 @@ import time
 import uuid
 
 try:
-    from .bridge import _set_fingerprint, _routing_option, _current_routing_option, _undo_step
+    from .live_helpers import _set_fingerprint, _routing_option, _current_routing_option, _undo_step
 except ImportError:
-    from bridge import _set_fingerprint, _routing_option, _current_routing_option, _undo_step
+    from live_helpers import _set_fingerprint, _routing_option, _current_routing_option, _undo_step
 
 _captures = {}
 _document = (None, None)

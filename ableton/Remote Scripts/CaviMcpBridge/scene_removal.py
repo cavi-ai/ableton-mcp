@@ -3,11 +3,11 @@ import copy
 import re
 import uuid
 try:
-    from .bridge import _scene_record, _set_fingerprint, _undo_step
+    from .live_helpers import _scene_record, _set_fingerprint, _undo_step
     from .clip_duplication import _content
     from .midi_note_removal import _flag
 except ImportError:
-    from bridge import _scene_record, _set_fingerprint, _undo_step
+    from live_helpers import _scene_record, _set_fingerprint, _undo_step
     from clip_duplication import _content
     from midi_note_removal import _flag
 

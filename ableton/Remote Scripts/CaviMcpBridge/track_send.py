@@ -4,10 +4,10 @@ import re
 import uuid
 
 try:
-    from .bridge import _track, _set_fingerprint, _parameter_automation_state, _undo_step
+    from .live_helpers import _track, _set_fingerprint, _parameter_automation_state, _undo_step
     from .track_volume import _decibels, _target, volume_record
 except ImportError:
-    from bridge import _track, _set_fingerprint, _parameter_automation_state, _undo_step
+    from live_helpers import _track, _set_fingerprint, _parameter_automation_state, _undo_step
     from track_volume import _decibels, _target, volume_record
 
 _song = None

@@ -1,28 +1,16 @@
 """Read-only Set, selection, recording, and displayed-clip orientation."""
 try:
-    from .bridge import (
-        _clip_tonal_context,
-        _device_owner,
-        _device_record,
-        _selection_context,
-        _set_fingerprint,
-        _song_musical_context,
-        _track_record,
-        _transport_recording_context,
-        dispatch_request,
-    )
+    from .selection_context import read as _selection_context
+    from .song_musical_context import read as _song_musical_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_state import read as _live_state
+    from .live_helpers import _clip_tonal_context, _device_owner, _device_record, _set_fingerprint, _track_record
 except ImportError:
-    from bridge import (
-        _clip_tonal_context,
-        _device_owner,
-        _device_record,
-        _selection_context,
-        _set_fingerprint,
-        _song_musical_context,
-        _track_record,
-        _transport_recording_context,
-        dispatch_request,
-    )
+    from selection_context import read as _selection_context
+    from song_musical_context import read as _song_musical_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_state import read as _live_state
+    from live_helpers import _clip_tonal_context, _device_owner, _device_record, _set_fingerprint, _track_record
 
 
 def read(song, state_version, application=None):
@@ -38,7 +26,7 @@ def read(song, state_version, application=None):
     if displayed:
         focus = {**displayed, **_clip_tonal_context(song, displayed["trackId"], displayed["clipId"])}
     return {"stateVersion": state_version, "setFingerprint": _set_fingerprint(song),
-            "live": dispatch_request(song, {"method": "get_live_state"}, state_version, application),
+            "live": _live_state(song, state_version, application, _set_fingerprint(song)),
             "musicalContext": _song_musical_context(song, state_version),
             "recording": _transport_recording_context(song, state_version),
             "history": {"canUndo": bool(song.can_undo), "canRedo": bool(song.can_redo)},

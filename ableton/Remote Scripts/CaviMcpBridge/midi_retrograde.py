@@ -3,10 +3,10 @@ import math
 from bisect import bisect_left, bisect_right
 import re
 try:
-    from .bridge import _midi_clip, _track, _midi_note_record, _undo_step
+    from .live_helpers import _midi_clip, _track, _midi_note_record, _undo_step
     from .midi_note_removal import context as _source_context
 except ImportError:
-    from bridge import _midi_clip, _track, _midi_note_record, _undo_step
+    from live_helpers import _midi_clip, _track, _midi_note_record, _undo_step
     from midi_note_removal import context as _source_context
 
 _EPSILON = 2e-7

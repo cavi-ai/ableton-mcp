@@ -5,13 +5,13 @@ import os
 import re
 import uuid
 try:
-    from .bridge import (_track, _track_record, _track_routing, _track_state_snapshot, _persisted_track_state,
-                         _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint,
-                         _song_musical_context, _transport_recording_context, _set_mixer, _routing_option, _current_routing_option)
+    from .song_musical_context import read as _song_musical_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _track, _track_record, _track_routing, _track_state_snapshot, _persisted_track_state, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint, _routing_option, _current_routing_option, _set_mixer
 except ImportError:
-    from bridge import (_track, _track_record, _track_routing, _track_state_snapshot, _persisted_track_state,
-                        _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint,
-                        _song_musical_context, _transport_recording_context, _set_mixer, _routing_option, _current_routing_option)
+    from song_musical_context import read as _song_musical_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _track, _track_record, _track_routing, _track_state_snapshot, _persisted_track_state, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint, _routing_option, _current_routing_option, _set_mixer
 
 _contexts = {}
 

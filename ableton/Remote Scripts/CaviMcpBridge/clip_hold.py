@@ -4,10 +4,10 @@ import time
 import uuid
 
 try:
-    from .bridge import _clip_timing, _enum_record, _set_fingerprint, SONG_QUANTIZATION_NAMES
+    from .live_helpers import _clip_timing, _enum_record, _set_fingerprint, SONG_QUANTIZATION_NAMES
     from .clip_launch import objects
 except ImportError:
-    from bridge import _clip_timing, _enum_record, _set_fingerprint, SONG_QUANTIZATION_NAMES
+    from live_helpers import _clip_timing, _enum_record, _set_fingerprint, SONG_QUANTIZATION_NAMES
     from clip_launch import objects
 
 _holds = {}
