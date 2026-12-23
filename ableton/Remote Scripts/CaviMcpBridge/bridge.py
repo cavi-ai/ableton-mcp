@@ -149,22 +149,11 @@ def _song_musical_context(song, state_version):
 
 
 def _transport_recording_context(song, state_version):
-    return {
-        "stateVersion": state_version, "currentSongTime": float(song.current_song_time),
-        "isPlaying": bool(song.is_playing), "metronome": bool(song.metronome),
-        "arrangement": {
-            "record": bool(song.record_mode), "overdub": bool(song.arrangement_overdub),
-            "punchIn": bool(song.punch_in), "punchOut": bool(song.punch_out),
-            "backToArranger": bool(song.back_to_arranger),
-        },
-        "session": {"record": bool(song.session_record), "overdub": bool(song.overdub)},
-        "automationArm": bool(song.session_automation_record),
-        "midiCapture": {
-            "available": bool(getattr(song, "can_capture_midi", False)),
-            "midiTrackIds": [f"track-{index}" for index, track in enumerate(song.tracks)
-                             if bool(getattr(track, "has_midi_input", False))],
-        },
-    }
+    try:
+        from . import transport_recording_context
+    except ImportError:
+        import transport_recording_context
+    return transport_recording_context.read(song, state_version)
 
 
 def _arrangement_cue_points(song, state_version):
@@ -2507,7 +2496,11 @@ def dispatch_request(song, request, state_version, application=None):
                 groove.name = name.strip()
         return _song_musical_context(song, state_version + 1)
     if method == "get_transport_recording_context":
-        return _transport_recording_context(song, state_version)
+        try:
+            from . import transport_recording_context
+        except ImportError:
+            import transport_recording_context
+        return transport_recording_context.read(song, state_version)
     if method == "get_transport_seek_context" or (method == "set_transport_recording_context" and "currentSongTime" in params.get("changes", {})):
         try:
             from . import transport_seek
