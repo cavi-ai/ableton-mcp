@@ -32,6 +32,7 @@
     "ableton/Remote Scripts/CaviMcpBridge/live_state.py",
     "ableton/Remote Scripts/CaviMcpBridge/session_orientation.py",
     "ableton/Remote Scripts/CaviMcpBridge/selection_context.py",
+    "ableton/Remote Scripts/CaviMcpBridge/song_musical_context.py",
     "ableton/Remote Scripts/CaviMcpBridge/live_helpers.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_audio.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_creation.py",
