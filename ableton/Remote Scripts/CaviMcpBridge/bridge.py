@@ -3737,7 +3737,11 @@ def dispatch_request(song, request, state_version, application=None):
             from signal_activity import snapshot
         return snapshot(song, params, state_version)
     if method == "list_scenes":
-        return {"stateVersion": state_version, "scenes": [_scene_record(scene, index) for index, scene in enumerate(song.scenes)]}
+        try:
+            from . import scene_list
+        except ImportError:
+            import scene_list
+        return scene_list.read(song, state_version)
     if method == "get_take_lane_context":
         try:
             from . import take_lanes
