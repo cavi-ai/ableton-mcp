@@ -164,11 +164,11 @@ def _arrangement_cue_points(song, state_version):
 
 
 def _transport_context(song, state_version):
-    return {
-        "stateVersion": state_version, "isPlaying": bool(song.is_playing),
-        "metronome": bool(song.metronome),
-        "countInDuration": _enum_record(song.count_in_duration, COUNT_IN_DURATION_NAMES),
-    }
+    try:
+        from . import transport_context
+    except ImportError:
+        import transport_context
+    return transport_context.read(song, state_version)
 
 
 def _looper_performance_context(song, track_id, device_id, state_version):
@@ -2277,7 +2277,11 @@ def dispatch_request(song, request, state_version, application=None):
             from recording_setup import source
         return source(song, params, state_version)
     if method == "get_transport_context":
-        return _transport_context(song, state_version)
+        try:
+            from . import transport_context
+        except ImportError:
+            import transport_context
+        return transport_context.read(song, state_version)
     if method in ("get_midi_capture_context", "capture_midi_session"):
         try:
             from .midi_capture import context, capture
