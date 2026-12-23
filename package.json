@@ -34,6 +34,7 @@
     "ableton/Remote Scripts/CaviMcpBridge/selection_context.py",
     "ableton/Remote Scripts/CaviMcpBridge/song_musical_context.py",
     "ableton/Remote Scripts/CaviMcpBridge/transport_recording_context.py",
+    "ableton/Remote Scripts/CaviMcpBridge/transport_context.py",
     "ableton/Remote Scripts/CaviMcpBridge/live_helpers.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_audio.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_creation.py",
