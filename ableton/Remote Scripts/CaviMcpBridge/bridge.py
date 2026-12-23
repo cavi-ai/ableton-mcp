@@ -3289,7 +3289,11 @@ def dispatch_request(song, request, state_version, application=None):
                 raise
         return _song_musical_context(song, state_version + 1)
     if method == "list_tracks":
-        return {"stateVersion": state_version, "tracks": [_track_record(song, track, i) for i, track in enumerate(song.tracks)]}
+        try:
+            from . import track_list
+        except ImportError:
+            import track_list
+        return track_list.read(song, state_version)
     if method == "get_track_state_snapshot":
         return _track_state_snapshot(song, params["trackId"], state_version)
     if method == "get_device_chain_snapshot":
