@@ -143,7 +143,8 @@ for (const tool of directoryTools) for (const hint of ["readOnlyHint", "destruct
 const remoteScripts = path.join(work, "Remote Scripts");
 execFileSync(bin, ["install", "--destination", remoteScripts, "--json"], { encoding: "utf8" });
 const bridgeFiles = readdirSync(path.join(remoteScripts, "CaviMcpBridge")).sort();
-assert.ok(readFileSync(path.join(remoteScripts, "CaviMcpBridge/bridge.py"), "utf8").includes(`BRIDGE_VERSION = "${packageVersion}"`));
+const bridgeSource = readFileSync(path.join(remoteScripts, "CaviMcpBridge/live_helpers.py"), "utf8");
+assert.equal(bridgeSource.match(/^BRIDGE_VERSION = "([^"]+)"$/mu)?.[1], packageVersion);
 const packagedRemoteScriptFiles = readdirSync(path.join(repoRoot, "ableton", "Remote Scripts", "CaviMcpBridge"))
   .filter(name => name !== "tests" && name !== "__pycache__" && !name.startsWith(".") && !name.endsWith(".pyc")).sort();
 assert.deepEqual(bridgeFiles, packagedRemoteScriptFiles);

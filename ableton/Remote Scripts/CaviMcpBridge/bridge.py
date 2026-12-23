@@ -36,10 +36,6 @@ except ImportError:
         _midi_clip, _set_fingerprint, _track, _undo_step,
     )
 
-BRIDGE_VERSION = "0.4.0"
-with open(os.path.join(os.path.dirname(__file__), "capabilities.json"), encoding="utf-8") as capability_file:
-    CAPABILITIES = tuple(json.load(capability_file))
-
 try:
     from .live_helpers import (
         BRIDGE_VERSION,  CAPABILITIES,  NOTE_NAMES,  SONG_QUANTIZATION_NAMES,
