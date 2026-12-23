@@ -1,9 +1,9 @@
 """Read-only selected track, scene, device, displayed clip, and highlighted slot."""
 try:
-    from .bridge import _track_type
+    from .live_helpers import _track_type
     from .live_helpers import _set_fingerprint
 except ImportError:
-    from bridge import _track_type
+    from live_helpers import _track_type
     from live_helpers import _set_fingerprint
 
 

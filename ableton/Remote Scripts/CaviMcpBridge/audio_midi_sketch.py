@@ -2,9 +2,9 @@
 import math
 
 try:
-    from .bridge import _audio_clip, _audio_clip_state
+    from .live_helpers import _audio_clip, _audio_clip_state
 except ImportError:
-    from bridge import _audio_clip, _audio_clip_state
+    from live_helpers import _audio_clip, _audio_clip_state
 
 
 def source(song, params, state_version):

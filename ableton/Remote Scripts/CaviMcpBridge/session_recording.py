@@ -3,11 +3,13 @@ import math
 import uuid
 
 try:
-    from .bridge import (_clip_slot, _track_routing, _track_midi_routing, _transport_context,
-                         _transport_recording_context, _set_fingerprint, CLIP_QUANTIZATION_NAMES)
+    from .transport_context import read as _transport_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _clip_slot, _track_routing, _track_midi_routing, _set_fingerprint, CLIP_QUANTIZATION_NAMES
 except ImportError:
-    from bridge import (_clip_slot, _track_routing, _track_midi_routing, _transport_context,
-                        _transport_recording_context, _set_fingerprint, CLIP_QUANTIZATION_NAMES)
+    from transport_context import read as _transport_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _clip_slot, _track_routing, _track_midi_routing, _set_fingerprint, CLIP_QUANTIZATION_NAMES
 
 _song = None
 _identities = {}

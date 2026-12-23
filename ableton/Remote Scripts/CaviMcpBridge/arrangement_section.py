@@ -1,11 +1,13 @@
 """Bounded read-only Arrangement snapshots for one explicit song-time window."""
 import math
 try:
-    from .bridge import (_track, _track_record, _clip_tonal_context, _song_musical_context,
-                         _transport_recording_context, _set_fingerprint)
+    from .song_musical_context import read as _song_musical_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _track, _track_record, _clip_tonal_context, _set_fingerprint
 except ImportError:
-    from bridge import (_track, _track_record, _clip_tonal_context, _song_musical_context,
-                        _transport_recording_context, _set_fingerprint)
+    from song_musical_context import read as _song_musical_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _track, _track_record, _clip_tonal_context, _set_fingerprint
 
 
 def read(song, params, version):

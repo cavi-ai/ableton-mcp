@@ -39,7 +39,7 @@ test("server, doctor, and bridge report the package version", async () => {
   const { version } = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
   const { PACKAGE_VERSION } = await import("../src/paths.mjs");
   assert.equal(PACKAGE_VERSION, version);
-  const bridge = await readFile(new URL("ableton/Remote Scripts/CaviMcpBridge/bridge.py", root), "utf8");
+  const bridge = await readFile(new URL("ableton/Remote Scripts/CaviMcpBridge/live_helpers.py", root), "utf8");
   assert.equal(bridge.match(/^BRIDGE_VERSION = "([^"]+)"$/mu)?.[1], version);
   for (const source of ["../src/cli.mjs", "../src/server.mjs"]) {
     assert.doesNotMatch(await readFile(new URL(source, import.meta.url), "utf8"), /["']\d+\.\d+\.\d+["']/u, source);

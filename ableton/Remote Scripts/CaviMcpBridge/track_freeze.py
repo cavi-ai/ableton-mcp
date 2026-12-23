@@ -4,11 +4,9 @@ import json
 import os
 import uuid
 try:
-    from .bridge import (_track, _track_freeze_state, _track_state_snapshot, _clip_timing,
-                         _audio_clip_state, _midi_note_record, _set_fingerprint)
+    from .live_helpers import _track, _track_freeze_state, _track_state_snapshot, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint
 except ImportError:
-    from bridge import (_track, _track_freeze_state, _track_state_snapshot, _clip_timing,
-                        _audio_clip_state, _midi_note_record, _set_fingerprint)
+    from live_helpers import _track, _track_freeze_state, _track_state_snapshot, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint
 
 _identities = {}
 _song = None

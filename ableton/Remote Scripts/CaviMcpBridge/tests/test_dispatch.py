@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from bridge import SocketBridge, dispatch_request, _device_type, _new_midi_note, _persisted_device_chain, _persisted_track_state, _set_fingerprint, _track_topology_signature
+from live_helpers import BRIDGE_VERSION
 
 
 def prepare_loop_target(song):
@@ -1739,7 +1740,7 @@ class DispatchTest(unittest.TestCase):
     def test_device_types_use_live_enum_constants_not_assumed_ordinals(self):
         enum = SimpleNamespace(instrument=11, audio_effect=22, midi_effect=44)
         live = SimpleNamespace(Device=SimpleNamespace(DeviceType=enum))
-        with patch("bridge.Live", live):
+        with patch("bridge.Live", live), patch("live_helpers.Live", live):
             for value, name in ((11, "instrument"), (22, "audio_effect"), (44, "midi_effect"), (99, "unknown")):
                 self.assertEqual(_device_type(SimpleNamespace(type=value)), name)
 
@@ -2139,7 +2140,7 @@ class DispatchTest(unittest.TestCase):
                 params = {"trackId": "track-0", "clipId": "track-0:clip-2", **extra}
                 before = dispatch_request(song, {"method": "get_audio_clip_state", "params": params}, 3)
                 live = SimpleNamespace(Song=SimpleNamespace(RecordingQuantization=SimpleNamespace(rec_q_quarter=1)))
-                with patch("bridge.Live", live):
+                with patch("bridge.Live", live), patch("audio_clip_write.Live", live):
                     result = dispatch_request(song, {"method": method, "params": {**params, "before": before}}, 3)
                 self.assertEqual(song.undo_boundaries, ["begin", "end"])
                 self.assertEqual(result["gain"]["value"] if method == "set_audio_clip_state" else result["pitch"]["fine"],
@@ -2176,7 +2177,7 @@ class DispatchTest(unittest.TestCase):
                 params = {"trackId": "track-0", "clipId": "track-0:clip-2", **extra}
                 before = dispatch_request(song, {"method": "get_audio_clip_state", "params": params}, 3)
                 live = SimpleNamespace(Song=SimpleNamespace(RecordingQuantization=SimpleNamespace(rec_q_quarter=1)))
-                with patch("bridge.Live", live):
+                with patch("bridge.Live", live), patch("audio_clip_write.Live", live):
                     with self.assertRaisesRegex(RuntimeError, "native edit failed"):
                         dispatch_request(song, {"method": method, "params": {**params, "before": before}}, 3)
                 self.assertEqual(song.undo_boundaries, ["begin", "end"])
@@ -2249,7 +2250,7 @@ class DispatchTest(unittest.TestCase):
         params = {"trackId": "track-0", "clipId": "track-0:clip-2", "grid": "1_8_triplet", "amount": 0.75, "beforeSwingAmount": 0}
         before = dispatch_request(song, {"method": "get_audio_clip_state", "params": params}, 3)
         live = SimpleNamespace(Song=SimpleNamespace(RecordingQuantization=SimpleNamespace(rec_q_eight_triplet=native_grid)))
-        with patch("bridge.Live", live):
+        with patch("bridge.Live", live), patch("audio_clip_write.Live", live):
             song.swing_amount = 0.5
             with self.assertRaisesRegex(ValueError, "swing.*changed"):
                 dispatch_request(song, {"method": "quantize_audio_clip", "params": {**params, "before": before}}, 3)
@@ -2281,11 +2282,11 @@ class DispatchTest(unittest.TestCase):
                 clip.quantize = quantize
                 params = {"trackId": "track-0", "clipId": "track-0:clip-2", "grid": grid, "amount": 1, "beforeSwingAmount": 0}
                 before = dispatch_request(song, {"method": "get_audio_clip_state", "params": params}, 3)
-                with patch("bridge.Live", None):
+                with patch("bridge.Live", None), patch("audio_clip_write.Live", None):
                     with self.assertRaisesRegex(ValueError, "grid unavailable"):
                         dispatch_request(song, {"method": "quantize_audio_clip", "params": {**params, "before": before}}, 3)
                 live = SimpleNamespace(Song=SimpleNamespace(RecordingQuantization=SimpleNamespace(**{attribute: native_grid})))
-                with patch("bridge.Live", live):
+                with patch("bridge.Live", live), patch("audio_clip_write.Live", live):
                     result = dispatch_request(song, {"method": "quantize_audio_clip", "params": {**params, "before": before}}, 3)
                 self.assertEqual(result["warpMarkers"]["markers"], [{"sampleTime": 0.13, "beatTime": 0.0}])
 
@@ -3481,7 +3482,8 @@ class DispatchTest(unittest.TestCase):
 
     def test_device_listing_exposes_stable_identity_and_structure(self):
         enum = SimpleNamespace(instrument=1, audio_effect=2, midi_effect=4)
-        with patch("bridge.Live", SimpleNamespace(Device=SimpleNamespace(DeviceType=enum))):
+        live = SimpleNamespace(Device=SimpleNamespace(DeviceType=enum))
+        with patch("bridge.Live", live), patch("live_helpers.Live", live):
             result = dispatch_request(Song(), {
                 "method": "list_devices", "params": {"trackId": "track-0"}
             }, 3)
@@ -4242,7 +4244,7 @@ class DispatchTest(unittest.TestCase):
         song = Song()
         status = dispatch_request(song, {"method": "get_live_state", "params": {}}, 4)
         self.assertEqual(status["stateVersion"], 4)
-        self.assertEqual(status["bridgeVersion"], "0.4.0")
+        self.assertEqual(status["bridgeVersion"], BRIDGE_VERSION)
         self.assertIn("list_scenes", status["capabilities"])
         self.assertIn("create_rack_chain", status["capabilities"])
         self.assertIn("move_device_to_chain", status["capabilities"])

@@ -3,9 +3,11 @@ import os
 import uuid
 
 try:
-    from .bridge import _track, _device, _device_record, _track_record, _parameter_record, _transport_recording_context, _set_fingerprint, _undo_step
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _track, _device, _device_record, _track_record, _parameter_record, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _track, _device, _device_record, _track_record, _parameter_record, _transport_recording_context, _set_fingerprint, _undo_step
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _track, _device, _device_record, _track_record, _parameter_record, _set_fingerprint, _undo_step
 
 MODES = ("classic", "one-shot", "slicing")
 _song = None

@@ -2,11 +2,11 @@
 import math
 try:
     from . import parameter_automation as automation, parameter_display as displays
-    from .bridge import _set_fingerprint, _undo_step
+    from .live_helpers import _set_fingerprint, _undo_step
 except ImportError:
     import parameter_automation as automation
     import parameter_display as displays
-    from bridge import _set_fingerprint, _undo_step
+    from live_helpers import _set_fingerprint, _undo_step
 
 
 def _index(items, selected, limit):

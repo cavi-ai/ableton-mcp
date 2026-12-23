@@ -1,9 +1,9 @@
 """Read-only transport play, metronome, and count-in context."""
 try:
-    from .bridge import COUNT_IN_DURATION_NAMES
+    from .live_helpers import COUNT_IN_DURATION_NAMES
     from .live_helpers import _enum_record
 except ImportError:
-    from bridge import COUNT_IN_DURATION_NAMES
+    from live_helpers import COUNT_IN_DURATION_NAMES
     from live_helpers import _enum_record
 
 

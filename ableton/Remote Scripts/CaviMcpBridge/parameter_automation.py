@@ -4,9 +4,9 @@ import re
 import uuid
 
 try:
-    from .bridge import _device_owner, _device, _set_fingerprint, _track_type, _parameter_automation_state, _undo_step
+    from .live_helpers import _device_owner, _device, _set_fingerprint, _track_type, _parameter_automation_state, _undo_step
 except ImportError:
-    from bridge import _device_owner, _device, _set_fingerprint, _track_type, _parameter_automation_state, _undo_step
+    from live_helpers import _device_owner, _device, _set_fingerprint, _track_type, _parameter_automation_state, _undo_step
 
 _song = None
 _identities = {}

@@ -2,10 +2,10 @@
 import os
 import uuid
 try:
-    from .bridge import _track, _audio_clip, _audio_clip_state, _clip_timing, _set_fingerprint
+    from .live_helpers import _track, _audio_clip, _audio_clip_state, _clip_timing, _set_fingerprint
     from .midi_export import _track_ui_path
 except ImportError:
-    from bridge import _track, _audio_clip, _audio_clip_state, _clip_timing, _set_fingerprint
+    from live_helpers import _track, _audio_clip, _audio_clip_state, _clip_timing, _set_fingerprint
     from midi_export import _track_ui_path
 
 _song = None

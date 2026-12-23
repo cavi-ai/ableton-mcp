@@ -1,9 +1,9 @@
 """Explicit global browser preview requests, with no inferred audio outcome."""
 import uuid
 try:
-    from .bridge import _browser_item, _browser_item_record, _set_fingerprint
+    from .live_helpers import _browser_item, _browser_item_record, _set_fingerprint
 except ImportError:
-    from bridge import _browser_item, _browser_item_record, _set_fingerprint
+    from live_helpers import _browser_item, _browser_item_record, _set_fingerprint
 
 _contexts = {}
 _song = None

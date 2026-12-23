@@ -4,11 +4,11 @@ import uuid
 try:
     from . import parameter_automation, track_arming
     from .clip_mute import _flag
-    from .bridge import _device_sidechain_routing, _track_routing, _return_routing, _routing_option, _undo_step
+    from .live_helpers import _device_sidechain_routing, _track_routing, _return_routing, _routing_option, _undo_step
 except ImportError:
     import parameter_automation, track_arming
     from clip_mute import _flag
-    from bridge import _device_sidechain_routing, _track_routing, _return_routing, _routing_option, _undo_step
+    from live_helpers import _device_sidechain_routing, _track_routing, _return_routing, _routing_option, _undo_step
 
 _song = None
 _identities = {}

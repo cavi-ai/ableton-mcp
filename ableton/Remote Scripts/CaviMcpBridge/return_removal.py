@@ -3,17 +3,17 @@ import copy
 import re
 import uuid
 try:
-    from .bridge import (_track_state_snapshot,_device_chain_snapshot,_clip_timing,_audio_clip_state,
-                         _midi_note_record,_song_musical_context,_transport_recording_context,_set_mixer,
-                         _scene_record,_set_fingerprint,_undo_step)
+    from .song_musical_context import read as _song_musical_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _track_state_snapshot, _device_chain_snapshot, _clip_timing, _audio_clip_state, _midi_note_record, _scene_record, _set_fingerprint, _undo_step, _set_mixer
     from .track_grouping import _hash,_parent,_sidechain_controls,_auxiliary_routing
     from .track_send import send_record
     from .track_volume import volume_record
     from .midi_note_removal import _flag
 except ImportError:
-    from bridge import (_track_state_snapshot,_device_chain_snapshot,_clip_timing,_audio_clip_state,
-                        _midi_note_record,_song_musical_context,_transport_recording_context,_set_mixer,
-                        _scene_record,_set_fingerprint,_undo_step)
+    from song_musical_context import read as _song_musical_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _track_state_snapshot, _device_chain_snapshot, _clip_timing, _audio_clip_state, _midi_note_record, _scene_record, _set_fingerprint, _undo_step, _set_mixer
     from track_grouping import _hash,_parent,_sidechain_controls,_auxiliary_routing
     from track_send import send_record
     from track_volume import volume_record

@@ -6,14 +6,32 @@ import uuid
 try:
     from . import track_arming,sidechain_routing,panning
     from .clip_mute import _flag
-    from .bridge import _device_owner,_return_mixer_record,_parameter_automation_state,_undo_step,dispatch_request
+    from .live_helpers import _device_owner, _parameter_automation_state, _undo_step, _return_mixer_record, _track, _pan_record, _send_records
 except ImportError:
     import track_arming,sidechain_routing,panning
     from clip_mute import _flag
-    from bridge import _device_owner,_return_mixer_record,_parameter_automation_state,_undo_step,dispatch_request
+    from live_helpers import _device_owner, _parameter_automation_state, _undo_step, _return_mixer_record, _track, _pan_record, _send_records
 
 _song = None
 _identities = {}
+
+
+def read(song, params, state_version):
+    try:
+        from .track_volume import volume_record
+        from .track_send import send_record
+    except ImportError:
+        from track_volume import volume_record
+        from track_send import send_record
+    _, track = _track(song, params["trackId"])
+    return {
+        "stateVersion": state_version, "trackId": params["trackId"],
+        "volume": volume_record(track.mixer_device.volume),
+        "pan": _pan_record(track.mixer_device),
+        "mute": track.mute, "solo": track.solo,
+        "sends": [{**row, **send_record(track.mixer_device.sends[index])}
+                  for index, row in enumerate(_send_records(song, track))],
+    }
 
 
 def _parameter(parameter):
@@ -222,7 +240,7 @@ def complete(song, operation, version):
     result = unobserved(operation,version,None)
     try:
         observed = [_return_mixer_record(_device_owner(song,key)[1],int(key[7:])) if key.startswith('return-') else
-                    dispatch_request(song,{'method':'get_track_mixer','params':{'trackId':key}},version) for key in operation['query']['trackIds']]
+                    read(song,{'trackId':key},version) for key in operation['query']['trackIds']]
         after = context(song,operation['query'],version)
         expected = copy.deepcopy(operation['expected']);expected['stateVersion'] = version
         retained = song == operation['song'] and after['identityToken'] == operation['before']['identityToken']

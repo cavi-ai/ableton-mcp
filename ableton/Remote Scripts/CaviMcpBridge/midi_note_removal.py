@@ -1,9 +1,9 @@
 """Explicit note-ID deletion with guarded sources and partial-work readback."""
 import uuid
 try:
-    from .bridge import _midi_clip, _track, _midi_note_record, _clip_timing, _set_fingerprint, _undo_step
+    from .live_helpers import _midi_clip, _track, _midi_note_record, _clip_timing, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _midi_clip, _track, _midi_note_record, _clip_timing, _set_fingerprint, _undo_step
+    from live_helpers import _midi_clip, _track, _midi_note_record, _clip_timing, _set_fingerprint, _undo_step
 
 _song = None
 _contexts = {}

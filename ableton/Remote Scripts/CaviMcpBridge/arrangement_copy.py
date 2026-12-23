@@ -3,10 +3,10 @@ import math
 import re
 import uuid
 try:
-    from .bridge import _track, _clip_reference, _arrangement_clip_record, _arrangement_clips, _set_fingerprint, _undo_step
+    from .live_helpers import _track, _clip_reference, _arrangement_clip_record, _arrangement_clips, _set_fingerprint, _undo_step
     from .clip_duplication import _content, _comparable
 except ImportError:
-    from bridge import _track, _clip_reference, _arrangement_clip_record, _arrangement_clips, _set_fingerprint, _undo_step
+    from live_helpers import _track, _clip_reference, _arrangement_clip_record, _arrangement_clips, _set_fingerprint, _undo_step
     from clip_duplication import _content, _comparable
 
 _song = None

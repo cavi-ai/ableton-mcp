@@ -2,10 +2,10 @@
 import math
 try:
     from .midi_note_removal import context
-    from .bridge import _midi_clip, _undo_step
+    from .live_helpers import _midi_clip, _undo_step
 except ImportError:
     from midi_note_removal import context
-    from bridge import _midi_clip, _undo_step
+    from live_helpers import _midi_clip, _undo_step
 
 
 def _number(value):

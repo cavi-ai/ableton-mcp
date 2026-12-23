@@ -2,10 +2,10 @@
 import re
 import uuid
 try:
-    from .bridge import _track, _clip_slot, _clip_reference, _clip_list, _arrangement_clips, _arrangement_clip_record, _set_fingerprint, _undo_step
+    from .live_helpers import _track, _clip_slot, _clip_reference, _clip_list, _arrangement_clips, _arrangement_clip_record, _set_fingerprint, _undo_step
     from .clip_duplication import _content
 except ImportError:
-    from bridge import _track, _clip_slot, _clip_reference, _clip_list, _arrangement_clips, _arrangement_clip_record, _set_fingerprint, _undo_step
+    from live_helpers import _track, _clip_slot, _clip_reference, _clip_list, _arrangement_clips, _arrangement_clip_record, _set_fingerprint, _undo_step
     from clip_duplication import _content
 
 _song = None

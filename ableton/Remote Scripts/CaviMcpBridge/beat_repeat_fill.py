@@ -4,11 +4,9 @@ import time
 import uuid
 
 try:
-    from .bridge import (_track, _device, _beat_repeat_performance_context,
-                         _parameter_automation_state, _set_fingerprint)
+    from .live_helpers import _track, _device, _parameter_automation_state, _set_fingerprint, _beat_repeat_performance_context
 except ImportError:
-    from bridge import (_track, _device, _beat_repeat_performance_context,
-                        _parameter_automation_state, _set_fingerprint)
+    from live_helpers import _track, _device, _parameter_automation_state, _set_fingerprint, _beat_repeat_performance_context
 
 _fills = {}
 _sources = {}

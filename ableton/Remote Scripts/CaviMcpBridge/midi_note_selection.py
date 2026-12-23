@@ -1,9 +1,9 @@
 """Read current detail-clip note selection and bind optional property edits."""
 import uuid
 try:
-    from .bridge import _midi_clip, _midi_note_record, _track, _set_fingerprint
+    from .live_helpers import _midi_clip, _midi_note_record, _track, _set_fingerprint
 except ImportError:
-    from bridge import _midi_clip, _midi_note_record, _track, _set_fingerprint
+    from live_helpers import _midi_clip, _midi_note_record, _track, _set_fingerprint
 
 _song = None
 _contexts = {}

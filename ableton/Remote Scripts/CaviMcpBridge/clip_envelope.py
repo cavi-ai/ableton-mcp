@@ -5,12 +5,12 @@ import math
 import uuid
 
 try:
-    from .bridge import _clip_slot, _parameter_record, _parameter_automation_state, _set_fingerprint, _undo_step
+    from .live_helpers import _clip_slot, _parameter_record, _parameter_automation_state, _set_fingerprint, _undo_step
     from .clip_duplication import _content
     from .parameter_display import _resolve, _quantity, _target
     from .track_send import _resolve as _resolve_send
 except ImportError:
-    from bridge import _clip_slot, _parameter_record, _parameter_automation_state, _set_fingerprint, _undo_step
+    from live_helpers import _clip_slot, _parameter_record, _parameter_automation_state, _set_fingerprint, _undo_step
     from clip_duplication import _content
     from parameter_display import _resolve, _quantity, _target
     from track_send import _resolve as _resolve_send

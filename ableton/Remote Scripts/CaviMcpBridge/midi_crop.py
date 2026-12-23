@@ -3,10 +3,10 @@ import math
 import re
 import uuid
 try:
-    from .bridge import _midi_clip, _track, _undo_step
+    from .live_helpers import _midi_clip, _track, _undo_step
     from .midi_note_removal import context as _source_context
 except ImportError:
-    from bridge import _midi_clip, _track, _undo_step
+    from live_helpers import _midi_clip, _track, _undo_step
     from midi_note_removal import context as _source_context
 
 _song = None

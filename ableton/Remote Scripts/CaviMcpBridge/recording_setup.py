@@ -2,9 +2,11 @@
 import os
 import uuid
 try:
-    from .bridge import _transport_context, _set_fingerprint
+    from .transport_context import read as _transport_context
+    from .live_helpers import _set_fingerprint
 except ImportError:
-    from bridge import _transport_context, _set_fingerprint
+    from transport_context import read as _transport_context
+    from live_helpers import _set_fingerprint
 
 _document = (None, None)
 

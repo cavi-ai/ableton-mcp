@@ -2,9 +2,11 @@
 import math
 import uuid
 try:
-    from .bridge import _transport_recording_context, _undo_step
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _undo_step
 except ImportError:
-    from bridge import _transport_recording_context, _undo_step
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _undo_step
 
 _binding = None
 _token = None

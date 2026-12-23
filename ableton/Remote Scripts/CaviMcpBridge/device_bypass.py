@@ -1,10 +1,10 @@
 """Read and change one device's local power without taking over automation."""
 try:
     from . import parameter_automation as automation
-    from .bridge import _device_record, _set_fingerprint, _undo_step
+    from .live_helpers import _device_record, _set_fingerprint, _undo_step
 except ImportError:
     import parameter_automation as automation
-    from bridge import _device_record, _set_fingerprint, _undo_step
+    from live_helpers import _device_record, _set_fingerprint, _undo_step
 
 
 def _flag(obj, name):

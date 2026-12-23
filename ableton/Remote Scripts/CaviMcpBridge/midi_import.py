@@ -2,10 +2,10 @@
 import os
 import uuid
 try:
-    from .bridge import _track, _clip_slot, _track_routing, _set_fingerprint
+    from .live_helpers import _track, _clip_slot, _track_routing, _set_fingerprint
     from .browser_load import capture, effects, owner_id
 except ImportError:
-    from bridge import _track, _clip_slot, _track_routing, _set_fingerprint
+    from live_helpers import _track, _clip_slot, _track_routing, _set_fingerprint
     from browser_load import capture, effects, owner_id
 
 _records, _targets = {}, {}

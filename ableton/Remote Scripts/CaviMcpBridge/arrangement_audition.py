@@ -4,9 +4,11 @@ import re
 import uuid
 
 try:
-    from .bridge import _track, _track_record, _arrangement_clip_record, _set_fingerprint, _transport_recording_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _track, _track_record, _arrangement_clip_record, _set_fingerprint
 except ImportError:
-    from bridge import _track, _track_record, _arrangement_clip_record, _set_fingerprint, _transport_recording_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _track, _track_record, _arrangement_clip_record, _set_fingerprint
 
 _document = (None, None)
 

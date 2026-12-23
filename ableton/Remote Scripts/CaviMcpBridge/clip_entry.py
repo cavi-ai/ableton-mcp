@@ -4,10 +4,10 @@ import math
 import re
 import uuid
 try:
-    from .bridge import _clip_slot, _set_fingerprint, _undo_step
+    from .live_helpers import _clip_slot, _set_fingerprint, _undo_step
     from .clip_duplication import _content
 except ImportError:
-    from bridge import _clip_slot, _set_fingerprint, _undo_step
+    from live_helpers import _clip_slot, _set_fingerprint, _undo_step
     from clip_duplication import _content
 
 _song = None

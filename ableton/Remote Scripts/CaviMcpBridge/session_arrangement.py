@@ -4,9 +4,9 @@ import time
 import uuid
 
 try:
-    from .bridge import _arrangement_clip_record, _set_fingerprint, _undo_step
+    from .live_helpers import _arrangement_clip_record, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _arrangement_clip_record, _set_fingerprint, _undo_step
+    from live_helpers import _arrangement_clip_record, _set_fingerprint, _undo_step
 
 _recordings = {}
 _identity = None

@@ -1,9 +1,9 @@
 """Read-only song timing, key, quantization, groove, and loop context."""
 try:
-    from .bridge import NOTE_NAMES, RECORD_QUANTIZATION_NAMES, SONG_QUANTIZATION_NAMES
+    from .live_helpers import NOTE_NAMES, RECORD_QUANTIZATION_NAMES, SONG_QUANTIZATION_NAMES
     from .live_helpers import _enum_record, _groove_record, _grooves
 except ImportError:
-    from bridge import NOTE_NAMES, RECORD_QUANTIZATION_NAMES, SONG_QUANTIZATION_NAMES
+    from live_helpers import NOTE_NAMES, RECORD_QUANTIZATION_NAMES, SONG_QUANTIZATION_NAMES
     from live_helpers import _enum_record, _groove_record, _grooves
 
 

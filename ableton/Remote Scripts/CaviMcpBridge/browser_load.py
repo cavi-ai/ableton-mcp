@@ -1,9 +1,9 @@
 """Bind browser plans and describe immediate native track/scene changes."""
 import uuid
 try:
-    from .bridge import _device_owner, _browser_item, _browser_item_record, _set_fingerprint, _track_record, _arrangement_clip_record
+    from .live_helpers import _device_owner, _browser_item, _browser_item_record, _set_fingerprint, _track_record, _arrangement_clip_record
 except ImportError:
-    from bridge import _device_owner, _browser_item, _browser_item_record, _set_fingerprint, _track_record, _arrangement_clip_record
+    from live_helpers import _device_owner, _browser_item, _browser_item_record, _set_fingerprint, _track_record, _arrangement_clip_record
 
 _song = None
 _contexts = {}

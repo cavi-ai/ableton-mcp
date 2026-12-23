@@ -3,9 +3,9 @@ import math
 import re
 import uuid
 try:
-    from .bridge import _track, _arrangement_clip_record, _arrangement_clips, _clip_timing, _midi_note_record, _new_midi_note, _set_fingerprint, _undo_step
+    from .live_helpers import _track, _arrangement_clip_record, _arrangement_clips, _clip_timing, _midi_note_record, _new_midi_note, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _track, _arrangement_clip_record, _arrangement_clips, _clip_timing, _midi_note_record, _new_midi_note, _set_fingerprint, _undo_step
+    from live_helpers import _track, _arrangement_clip_record, _arrangement_clips, _clip_timing, _midi_note_record, _new_midi_note, _set_fingerprint, _undo_step
 
 _song = None
 _identities = {}
