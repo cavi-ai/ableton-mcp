@@ -1,6 +1,5 @@
 """Exercise the production socket bridge with a small document test double."""
 import json
-import os
 from pathlib import Path
 import socket
 import sys
@@ -22,7 +21,9 @@ while True:
             probe.settimeout(3)
             probe.connect(sys.argv[1])
             probe.sendall(encode_message({"id": "ready", "method": "get_bridge_protocol"}))
-            probe.recv(65536)
+            probe.shutdown(socket.SHUT_WR)
+            while probe.recv(65536):
+                pass
         break
     except (FileNotFoundError, ConnectionRefusedError):
         if time.monotonic() >= deadline:
@@ -37,6 +38,12 @@ try:
             record = bridge.requests.get(timeout=3)
             bridge.requests.put(record)
             result = {"queuedMethod": record.request["method"]}
+        elif command == "next two":
+            record = bridge.requests.get(timeout=3)
+            other = bridge.requests.get(timeout=3)
+            bridge.requests.put(record)
+            bridge.requests.put(other)
+            result = {"queuedMethods": [record.request["method"], other.request["method"]]}
         elif command == "cancelled":
             result = {"cancelled": record.cancelled.wait(3)}
         elif command == "drain":

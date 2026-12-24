@@ -10,13 +10,17 @@ import { runCli } from '../src/cli.mjs';
 import { createRouter } from '../src/server.mjs';
 import { ToolService } from '../src/tool-service.mjs';
 
-async function listener(t, receive, { handshake = true } = {}) {
+async function listener(t, receive, { handshake = true, maxClients = Infinity } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "ab-batch-"));
   const path = join(directory, "bridge.sock");
   const clients = new Set();
   let connections = 0;
   const server = createServer(socket => {
     connections++;
+    if (clients.size >= maxClients) {
+      socket.destroy();
+      return;
+    }
     clients.add(socket);
     socket.on("close", () => clients.delete(socket));
     socket.on("error", () => {});
@@ -140,14 +144,51 @@ test("batch reads share one connection and preserve order across fragmented reve
   assert.equal(new Set(received.map(request => request.id)).size, 4);
 });
 
-test("later requests reuse the same bridge connection after the protocol handshake", async t => {
-  const { client, connections } = await listener(t, (socket, request) => {
+test("a completed read releases the bridge slot for another client", async t => {
+  const { client, path } = await listener(t, (socket, request) => {
     socket.write(encodeBridgeMessage({ id: request.id, result: { method: request.method } }));
-  });
+  }, { maxClients: 1 });
+  const other = new UnixBridgeClient(path);
+  t.after(() => other.close());
   assert.deepEqual(await client.request("get_live_state"), { method: "get_live_state" });
-  assert.deepEqual(await client.request("list_tracks"), { method: "list_tracks" });
+  assert.deepEqual(await other.request("list_tracks"), { method: "list_tracks" });
+  assert.deepEqual(await client.request("get_live_state"), { method: "get_live_state" });
+});
+
+test("the response uses the time remaining after the handshake", async t => {
+  const { client } = await listener(t, (socket, request) => {
+    if (request.method === "get_bridge_protocol") {
+      setTimeout(() => socket.write(encodeBridgeMessage({ id: request.id,
+        result: { version: 2, requestDeadlines: true, requestCancellation: true } })), 300);
+    } else if (request.id) {
+      setTimeout(() => socket.write(encodeBridgeMessage({ id: request.id, result: {} })), 300);
+    }
+  }, { handshake: false });
+  client.timeoutMs = 500;
+  await assert.rejects(client.request("get_live_state"), error => {
+    assert.equal(error.code, "BRIDGE_TIMEOUT");
+    assert.equal(error.bridgeProgress.requestTransmitted, true);
+    return true;
+  });
+});
+
+test("a short request can time out during a shared handshake without closing it", async t => {
+  const handshake = Promise.withResolvers();
+  const { client, connections } = await listener(t, (socket, request) => {
+    if (request.method === "get_bridge_protocol") {
+      handshake.resolve(() => socket.write(encodeBridgeMessage({ id: request.id,
+        result: { version: 2, requestDeadlines: true, requestCancellation: true } })));
+    } else {
+      socket.write(encodeBridgeMessage({ id: request.id, result: request.method }));
+    }
+  }, { handshake: false });
+  const first = client.request("get_live_state").catch(error => error);
+  const replyToHandshake = await handshake.promise;
+  client.timeoutMs = 100;
+  await assert.rejects(client.request("list_tracks"), { code: "BRIDGE_TIMEOUT", outcome: "not_executed" });
+  replyToHandshake();
+  assert.equal(await first, "get_live_state");
   assert.equal(connections(), 1);
-  client.close();
 });
 
 for (const nested of [false, true]) test(`factory context uses one bridge connection for ${nested ? "nested" : "top-level"} devices`, async t => {
