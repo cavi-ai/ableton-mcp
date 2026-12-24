@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, symlink, mkdir, writeFile, readFile, readdir, stat, rm } from "node:fs/promises";
+import { mkdtemp, symlink, mkdir, writeFile, readFile, readdir, realpath, stat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -187,6 +187,34 @@ test("doctor exposes a stale bundled Remote Script beside a current User Library
     assert.match(stale.bridge.reason, /Remote Script files differ from package/);
     assert.equal(stale.bridge.scriptDirectory, bundledCopy);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("doctor checks the loaded copy outside the default roots and through a User Library alias", async t => {
+  const root = await mkdtemp(join(tmpdir(), "ableton-mcp-custom-copy-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const home = join(root, "home");
+  const destination = join(root, "Custom Remote Scripts");
+  const dependencies = { home, platform: "darwin", applicationsRoot: join(root, "Applications"), stdout: () => {} };
+  const installed = await runCli(["install", "--destination", destination], dependencies);
+  const scriptDirectory = await realpath(installed.destination);
+  const capabilities = JSON.parse(await readFile(join(scriptDirectory, "capabilities.json"), "utf8"));
+  const doctor = () => runCli(["doctor", "--json"], { ...dependencies,
+    bridgeProbe: async () => ({ bridgeVersion: PACKAGE_VERSION, capabilities, scriptDirectory }) });
+
+  assert.equal((await doctor()).ok, true);
+  await writeFile(join(scriptDirectory, "bridge.py"), "stale bridge\n");
+  const stale = await doctor();
+  assert.equal(stale.ok, false);
+  assert.match(stale.bridge.reason, /Remote Script files differ from package: bridge\.py/);
+  assert.deepEqual(stale.remoteScriptCopies, [{ path: scriptDirectory, matchesPackagedFiles: false, differingFiles: ["bridge.py"] }]);
+
+  const library = join(home, "Music", "Ableton", "User Library");
+  await mkdir(library, { recursive: true });
+  await symlink(destination, join(library, "Remote Scripts"), "dir");
+  const aliased = await doctor();
+  assert.equal(aliased.ok, false);
+  assert.deepEqual(aliased.remoteScriptCopies, [{ ...stale.remoteScriptCopies[0],
+    path: join(library, "Remote Scripts", "CaviMcpBridge") }]);
 });
 
 test("uninstall removes only the named CaviMcpBridge directory", async () => {

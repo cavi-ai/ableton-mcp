@@ -7,21 +7,46 @@ const audioClipTools = new Set([
 ]);
 const anyClipTools = new Set(["get_clip_timing", "get_clip_groove_context", "get_clip_parameter_envelope"]);
 
+export function discoveryReadNames(tools) {
+  const visible = new Set(tools.map(tool => tool.name));
+  const fields = new Set(tools.filter(tool => tool.annotations.readOnlyHint)
+    .flatMap(tool => Object.keys(tool.inputSchema.properties)));
+  const sourcePath = fields.has("sourcePath") && visible.has("get_audio_clip_state");
+  const clips = (fields.has("clipId") || sourcePath) &&
+    (visible.has("list_clips") || visible.has("list_arrangement_clips"));
+  const devices = fields.has("deviceId") && visible.has("list_devices");
+  const tracks = visible.has("list_tracks") && (fields.has("trackId") || clips || devices);
+  const needed = {
+    search_presets: fields.has("presetId"),
+    list_browser_roots: fields.has("root"),
+    list_tracks: tracks,
+    list_clips: tracks && clips,
+    list_arrangement_clips: tracks && clips,
+    list_devices: tracks && devices,
+    get_audio_clip_state: tracks && clips && sourcePath
+  };
+  return new Set(Object.keys(needed).filter(name => needed[name] && visible.has(name)));
+}
+
 // Samples come from ordinary read paths, never from invented fallback IDs.
 // Inspect at most eight owners, stopping new reads after five seconds.
-export async function discoverExamples(call, batch) {
+export async function discoverExamples(call, batch, readNames) {
   const deadline = performance.now() + 5000;
+  const canRead = name => !readNames || readNames.has(name);
   const read = async (name, args = {}) => {
-    if (performance.now() >= deadline) return undefined;
+    if (!canRead(name) || performance.now() >= deadline) return undefined;
     try { return await call(name, args); } catch { return undefined; }
   };
   const readMany = async requests => {
-    if (!requests.length) return [];
-    if (performance.now() >= deadline) return requests.map(() => undefined);
+    const permitted = requests.filter(({ method }) => canRead(method));
+    if (!permitted.length || performance.now() >= deadline) return requests.map(() => undefined);
     if (batch) {
       try {
-        const results = await batch(requests);
-        if (Array.isArray(results) && results.length === requests.length) return results;
+        const results = await batch(permitted);
+        if (Array.isArray(results) && results.length === permitted.length) {
+          let index = 0;
+          return requests.map(({ method }) => canRead(method) ? results[index++] : undefined);
+        }
       } catch { /* Localize a failed read using the bounded sequential fallback. */ }
     }
     const results = [];

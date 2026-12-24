@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { cp, mkdir, rm, readFile, readdir } from "node:fs/promises";
+import { cp, mkdir, rm, readFile, readdir, realpath } from "node:fs/promises";
 import { readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, platform as currentPlatform } from "node:os";
 import { PACKAGE_VERSION, defaultRemoteScriptRoots, isMainModule, resolveRuntimeConfig } from "./paths.mjs";
@@ -22,7 +22,12 @@ async function packagedRemoteScriptFiles(sourceRoot) {
   return names.filter(name => name !== "tests" && name !== "__pycache__" && !name.startsWith(".") && !name.endsWith(".pyc")).sort();
 }
 
-async function remoteScriptCopies({ sourceRoot, platform, home, applicationsRoot }) {
+async function remoteScriptPath(path) {
+  try { return await realpath(path); }
+  catch (error) { if (error.code !== "ENOENT") throw error; return path; }
+}
+
+async function remoteScriptCopies({ sourceRoot, platform, home, applicationsRoot, loadedDirectory }) {
   const roots = defaultRemoteScriptRoots({ platform, home });
   if (platform === "darwin") {
     let apps = [];
@@ -31,23 +36,32 @@ async function remoteScriptCopies({ sourceRoot, platform, home, applicationsRoot
       .sort().map(name => join(applicationsRoot, name, "Contents", "App-Resources", "MIDI Remote Scripts")));
   }
   const source = join(sourceRoot, "ableton", "Remote Scripts", "CaviMcpBridge");
-  const copies = [];
-  for (const root of roots) {
-    const path = join(root, "CaviMcpBridge");
+  const paths = roots.map(root => join(root, "CaviMcpBridge"));
+  const loadedPath = typeof loadedDirectory === "string" && isAbsolute(loadedDirectory)
+    ? await remoteScriptPath(loadedDirectory) : undefined;
+  if (loadedPath) paths.push(loadedDirectory);
+  const copies = new Map();
+  const names = await packagedRemoteScriptFiles(sourceRoot);
+  for (const path of paths) {
+    const canonicalPath = path === loadedDirectory ? loadedPath : await remoteScriptPath(path);
+    if (copies.has(canonicalPath)) continue;
     let installed;
     try { installed = await readFile(join(path, "__init__.py")); }
-    catch (error) { if (error.code === "ENOENT") continue; throw error; }
+    catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      if (canonicalPath !== loadedPath) continue;
+    }
     const differingFiles = [];
-    for (const name of await packagedRemoteScriptFiles(sourceRoot)) {
+    for (const name of names) {
       let actual;
       try { actual = name === "__init__.py" ? installed : await readFile(join(path, name)); }
       catch (error) { if (error.code !== "ENOENT") throw error; }
       const expected = await readFile(join(source, name));
       if (!actual?.equals(expected)) differingFiles.push(name);
     }
-    copies.push({ path, matchesPackagedFiles: differingFiles.length === 0, differingFiles });
+    copies.set(canonicalPath, { path, matchesPackagedFiles: differingFiles.length === 0, differingFiles });
   }
-  return copies;
+  return { copies: [...copies.values()], loadedCopy: copies.get(loadedPath) };
 }
 
 export function parseCli(argv) {
@@ -120,9 +134,8 @@ export async function runCli(argv, dependencies = {}) {
     const probeElapsedMs = performance.now() - probeStarted;
     const protocol = bridgeState || probeFailure?.bridgeProgress?.protocolValidated ? 'compatible' :
       probeFailure?.code === 'BRIDGE_UPGRADE_REQUIRED' ? 'incompatible' : 'unconfirmed';
-    const copies = await remoteScriptCopies({ sourceRoot, platform, home,
-      applicationsRoot: dependencies.applicationsRoot || "/Applications" });
-    const loadedCopy = copies.find((copy) => copy.path === bridgeState?.scriptDirectory);
+    const { copies, loadedCopy } = await remoteScriptCopies({ sourceRoot, platform, home,
+      applicationsRoot: dependencies.applicationsRoot || "/Applications", loadedDirectory: bridgeState?.scriptDirectory });
     if (!reason && loadedCopy && !loadedCopy.matchesPackagedFiles)
       reason = `Remote Script files differ from package: ${loadedCopy.differingFiles.join(", ")}`;
     const result = {
