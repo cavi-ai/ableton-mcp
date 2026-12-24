@@ -4,9 +4,9 @@ These docs describe Ableton MCP {{PRODUCT_VERSION}}, release {{RELEASE_TAG}}, bu
 
 The server and the bridge ship together and share a version. `doctor` refuses a bridge that reports a different version, so reinstall the bridge after every upgrade.
 
-The supported environment is macOS with Ableton Live 12 and Node.js 26 or newer. This release was verified against Live 12.4.6. Other Live 12 releases may add or remove Remote Script API surface; `get_automation_capabilities` and `get_live_state.nativeApiSupport` report what the running Live exposes.
+The supported environment is macOS with Ableton Live 12 and Node.js 26 or newer. `get_automation_capabilities` and `get_live_state.nativeApiSupport` report the features exposed by your Live installation.
 
-To upgrade, check out the release tag, run `npm ci`, then run `npm run cli -- install` and restart Live.
+To upgrade to this release, run `npm install -g @cavi-ai/ableton-mcp@{{PRODUCT_VERSION}}` and `ableton-mcp install`. Restart Live, verify the bridge with `ableton-mcp doctor --json`, and reconnect the MCP client. If you upgraded from 0.4.x, choose a tool slice for each session that needs to edit the Set. [Sliced agent sessions](../guides/session-slices.md)
 
 When you report a problem, include:
 

@@ -100,7 +100,7 @@ def _set_fingerprint(song):
                 float(song.tempo))
     return hashlib.sha256(repr(identity).encode()).hexdigest()[:16]
 
-BRIDGE_VERSION = "0.4.0"
+BRIDGE_VERSION = "0.5.0"
 
 with open(os.path.join(os.path.dirname(__file__), "capabilities.json"), encoding="utf-8") as capability_file:
     CAPABILITIES = tuple(json.load(capability_file))

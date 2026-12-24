@@ -3,7 +3,7 @@
 Start with:
 
 ```bash
-npm run cli -- doctor --json
+ableton-mcp doctor --json
 ```
 
 `bridge.reason` names the failure.
@@ -48,9 +48,9 @@ Discovery inspects at most eight track owners, prioritizing the first MIDI and a
 
 The standard eval needs a populated MIDI clip, a populated audio clip with an existing absolute local source file, and `ffmpeg`/`ffprobe` for all clip/audio probes to succeed. Provision those assets in a test Set or explicitly approved temporary tracks before evaluating. An empty Set cannot satisfy these probes, and missing targets remain errors.
 
-## `outdated bridge: expected {{PRODUCT_VERSION}}` or missing capabilities
+## Outdated bridge, missing capabilities, or different Remote Script files
 
-Live loaded an older copy of the script. On macOS, a copy inside the application bundle takes precedence over the User Library copy. See [Installation](../introduction/installation.md#an-older-copy-inside-the-application-bundle).
+Check `bridge.scriptDirectory` to see which script Live loaded. Reinstall into the Remote Scripts folder that contains that copy, restart Live, then run Doctor again. On macOS, a copy inside the application bundle can take precedence over the User Library copy. [Installation](../introduction/installation.md#an-older-copy-inside-the-application-bundle)
 
 ## `bridge request timed out`
 
@@ -71,7 +71,3 @@ The audio analysis tools need `ffmpeg` and `ffprobe` on `PATH`. MCP clients ofte
 ## Preset search returns nothing
 
 `ABLETON_MCP_CATALOG_PATH` is unset, or the catalog is empty. `doctor` reports `catalog.configured`. Build the catalog with `npm run catalog:inventory`; see [Preset catalog](preset-catalog.md).
-
-## `ExperimentalWarning: SQLite is an experimental feature`
-
-Node.js 22 prints this on stderr when the SQLite module loads. It doesn't affect the MCP protocol, which uses stdout. Node.js 24 doesn't print it.

@@ -36,6 +36,8 @@ A custom union is allowed. The stock unions below are the ones kept inside 63 to
 
 `observe` is not added automatically. A session that omits it does not receive track lists or Live identity.
 
+Discovery examples use reads available to the session. For example, `observe` supplies observed track IDs, and a session limited to `analyze_audio_file` takes a source path you provide.
+
 ## Select exact tools
 
 `ABLETON_MCP_TOOLS` names the exact functional tools a session advertises. The session refuses every other tool and advertises no resources.
