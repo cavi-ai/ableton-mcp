@@ -64,3 +64,7 @@ def read(song, state_version):
             result["selectedScene"] = {"id": f"scene-{index}", "name": scene.name}
             break
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return read(song, state_version)

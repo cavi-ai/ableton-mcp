@@ -383,3 +383,29 @@ def handle_set_track_state_snapshot(song, method, params, state_version, applica
         if group_context is not None:
             group_context.journals.append((track, writes, pad_restore, route_previous))
         return result
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_device_chain_snapshot(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_track_state_snapshot(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_device_chain_snapshot(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_group_system_snapshot(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_4(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_track_state_snapshot(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "get_device_chain_snapshot": _dispatch_0,
+        "get_track_state_snapshot": _dispatch_1,
+        "set_device_chain_snapshot": _dispatch_2,
+        "set_group_system_snapshot": _dispatch_3,
+        "set_track_state_snapshot": _dispatch_4,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

@@ -83,3 +83,25 @@ def handle_place_session_clip_in_arrangement(song, method, params, state_version
                       placementVerified=verified, sourceContextUnchanged=source_unchanged,
                       existingIntervalsPreserved=retained_intervals, placement=before["placement"], error=error)
         return result
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_session_clip_arrangement_source(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_list_arrangement_clips(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_list_clips(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_place_session_clip_in_arrangement(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "get_session_clip_arrangement_source": _dispatch_0,
+        "list_arrangement_clips": _dispatch_1,
+        "list_clips": _dispatch_2,
+        "place_session_clip_in_arrangement": _dispatch_3,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

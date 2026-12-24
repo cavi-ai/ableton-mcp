@@ -54,5 +54,5 @@ test('hold tools validate at the MCP boundary and leave the core profile unchang
  assert.ok(!(await listedTools(core)).some(t=>t.name==='hold_session_clip'));
  const callsBeforeInvalid=f.calls.length;
  const result=await all({id:3,method:'tools/call',params:{name:'hold_session_clip',arguments:{...f.args,durationSeconds:9}}});
- assert.equal(result.error.code,-32602);assert.equal(f.calls.length,callsBeforeInvalid);
+ assert.equal(result.error,undefined);assert.equal(result.result.isError,true);assert.match(result.result.content[0].text,/invalid tool arguments/);assert.equal(f.calls.length,callsBeforeInvalid);
 });

@@ -302,3 +302,27 @@ def read_mixer(song, params, version):
             **_selector(params, mixer=True), "clipLengthBeats": float(clip.length), "parameter": _parameter_record(parameter, index),
             **({"panningMode": int(device.panning_mode)} if params["mixerControl"] == "pan" else {}),
             "exists": envelope is not None, "samples": samples}
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    if method == "get_clip_mixer_envelope":
+        return read_mixer(song, params, state_version)
+    return (source if method == "get_clip_mixer_envelope_creation_context" else create)(song, params, state_version, mixer=True)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return (source if method == "get_clip_envelope_creation_context" else create)(song, params, state_version)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return (replacement_source if method == "get_clip_envelope_replacement_context" else replace)(song, params, state_version)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "create_clip_mixer_envelope": _dispatch_0,
+        "create_clip_parameter_envelope": _dispatch_1,
+        "get_clip_envelope_creation_context": _dispatch_1,
+        "get_clip_envelope_replacement_context": _dispatch_2,
+        "get_clip_mixer_envelope": _dispatch_0,
+        "get_clip_mixer_envelope_creation_context": _dispatch_0,
+        "set_clip_parameter_envelope": _dispatch_2,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

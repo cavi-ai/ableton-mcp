@@ -39,5 +39,5 @@ test('selection read is all-profile read-only and rejects non-read arguments',as
  const f=fixture(),route=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
  const args={trackId:'track-0',clipId:'track-0:clip-0'};
  assert.equal((await core({id:1,method:'tools/call',params:{name:'get_midi_note_selection',arguments:args}})).error.code,-32601);
- assert.equal((await route({id:1,method:'tools/call',params:{name:'get_midi_note_selection',arguments:{...args,selectAll:true}}})).error.code,-32602);
+ const invalid=await route({id:1,method:'tools/call',params:{name:'get_midi_note_selection',arguments:{...args,selectAll:true}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);
 });

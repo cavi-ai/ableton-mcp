@@ -87,3 +87,9 @@ def rename(song,params,version):
                 'error':error if verified or error else 'clip name readback did not match the plan'}
     except Exception as failure:
         return {**result,'observationError':(str(failure) or failure.__class__.__name__)[:600]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    params={**params,"location":"session" if method=="get_session_clip_name_context" else "arrangement"}
+    return (rename(song, params, state_version) if method=="rename_arrangement_clip" else
+            context(song, params, state_version))

@@ -12,7 +12,7 @@ test("feel contracts accept explicit origins and exact source selection, refusin
   const route = createRouter(new ToolService({bridge: {request: async () => {calls++; throw Error("unexpected native call");}}}));
   for (const invalid of [{noteIds: []}, {noteIds: [7, 7]}, {originBeats: -1}]) {
     const result = await route({id: 1, method: "tools/call", params: {name: "analyze_midi_feel", arguments: {...args, ...invalid}}});
-    assert.equal(result.error.code, -32602);
+    assert.equal(result.error, undefined); assert.equal(result.result.isError, true); assert.match(result.result.content[0].text, /invalid tool arguments/);
   }
   assert.equal(calls, 0);
 });

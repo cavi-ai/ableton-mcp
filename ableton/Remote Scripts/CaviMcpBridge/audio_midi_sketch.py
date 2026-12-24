@@ -38,3 +38,7 @@ def source(song, params, state_version):
                              'requestedStartSeconds': first, 'requestedEndSeconds': last,
                              'clampedToFile': bounded_first != first or bounded_last != last},
             'audioState': _audio_clip_state(song, track_id, clip_id, state_version)}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)

@@ -198,3 +198,7 @@ def complete(song,operation,version):
 
 
 def remove(song,params,version):return _observe(song,begin(song,params,version),version+1)[0]
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song,params,state_version) if method == "get_return_removal_context" else remove(song,params,state_version)

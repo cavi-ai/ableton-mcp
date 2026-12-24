@@ -118,3 +118,7 @@ def context(song, params, version):
         result['selected'] = {'id': params['takeClipId'], 'startBeats': float(selected.start_time),
             'endBeats': float(selected.end_time), 'recording': bool(getattr(selected, 'is_recording', False)), 'content': _content(selected)}
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song, params, state_version)

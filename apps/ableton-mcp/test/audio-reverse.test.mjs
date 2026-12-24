@@ -80,7 +80,7 @@ test('reverse tool stays outside core and requires exact guarded clip arguments'
  let calls=0;const service={call:async()=>{calls++;return {};}};
  const core=createRouter(service,{toolProfile:'core'}),all=createRouter(service);
  assert.equal((await core({id:1,method:'tools/call',params:{name:'reverse_audio_clip',arguments:args}})).error.code,-32601);
- assert.equal((await all({id:2,method:'tools/call',params:{name:'reverse_audio_clip',arguments:{trackId:'track-0'}}})).error.code,-32602);
+ const invalid=await all({id:2,method:'tools/call',params:{name:'reverse_audio_clip',arguments:{trackId:'track-0'}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);
  assert.equal(calls,0);
 });
 test('opened replacement and oversized source are refused before reading bytes',async t=>{

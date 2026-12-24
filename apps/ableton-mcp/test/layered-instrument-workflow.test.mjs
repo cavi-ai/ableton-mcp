@@ -87,7 +87,7 @@ test("audio bus contract is reachable through MCP and validates kind before Live
   assert.equal(result.result.structuredContent.matchesBlueprint,true);
   const count=f.calls.length;
   const invalid=await route({id:2,method:"tools/call",params:{name:"inspect_producer_bus",arguments:{...f.args,busKind:"return"}}});
-  assert.equal(invalid.error.code,-32602);assert.equal(f.calls.length,count);
+  assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);assert.equal(f.calls.length,count);
 });
 
 test("shared blueprint discovery names the ordinary audio-bus route and inspector",()=>{

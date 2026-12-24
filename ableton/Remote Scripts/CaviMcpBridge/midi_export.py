@@ -76,3 +76,7 @@ def select(song, params, version, application):
     if song.view.detail_clip != clip or song.view.selected_track != track:
         raise RuntimeError('native MIDI export selection did not verify')
     return {'stateVersion': version + 1, 'source': source(song, params, version + 1)}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version) if method == "get_midi_export_source" else select(song, params, state_version, application)

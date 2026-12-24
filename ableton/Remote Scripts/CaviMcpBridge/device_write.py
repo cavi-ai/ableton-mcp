@@ -501,3 +501,81 @@ def handle_set_device_parameters(song, method, params, state_version, applicatio
             parameter.value = max(parameter.min, min(parameter.max, float(change["value"])))
             observed.append(_parameter_record(parameter, index))
         return {"stateVersion": state_version + 1, "trackId": params["trackId"], "deviceId": params["deviceId"], "observedChanges": observed}
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_adjust_rack_macro_count(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_create_rack_chain(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_delete_device(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_delete_rack_macro_variation(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_4(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_device_hierarchy(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_5(song, request, method, params, state_version, application, fingerprint):
+    return handle_list_device_parameters(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_6(song, request, method, params, state_version, application, fingerprint):
+    return handle_list_devices(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_7(song, request, method, params, state_version, application, fingerprint):
+    return handle_map_rack_macro_to_parameter(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_8(song, request, method, params, state_version, application, fingerprint):
+    return handle_move_device_to_chain(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_9(song, request, method, params, state_version, application, fingerprint):
+    return handle_randomize_rack_macros(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_10(song, request, method, params, state_version, application, fingerprint):
+    return handle_recall_rack_macro_variation(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_11(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_rack_chain_mixer(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_12(song, request, method, params, state_version, application, fingerprint):
+    return handle_rename_rack_macro(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_13(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_device_parameters(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_14(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_drum_pad_state(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_15(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_rack_macro_mapping_edge(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_16(song, request, method, params, state_version, application, fingerprint):
+    return handle_store_rack_macro_variation(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "adjust_rack_macro_count": _dispatch_0,
+        "create_rack_chain": _dispatch_1,
+        "delete_device": _dispatch_2,
+        "delete_rack_macro_variation": _dispatch_3,
+        "get_device_hierarchy": _dispatch_4,
+        "get_device_parameter_edit_context": _dispatch_5,
+        "list_device_parameters": _dispatch_5,
+        "list_devices": _dispatch_6,
+        "map_rack_macro_to_parameter": _dispatch_7,
+        "move_device": _dispatch_2,
+        "move_device_to_chain": _dispatch_8,
+        "randomize_rack_macros": _dispatch_9,
+        "recall_rack_macro_variation": _dispatch_10,
+        "rename_rack_chain": _dispatch_11,
+        "rename_rack_macro": _dispatch_12,
+        "set_device_parameters": _dispatch_13,
+        "set_drum_pad_state": _dispatch_14,
+        "set_rack_chain_mixer": _dispatch_11,
+        "set_rack_chain_note_routing": _dispatch_11,
+        "set_rack_macro_mapping_edge": _dispatch_15,
+        "store_rack_macro_variation": _dispatch_16,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

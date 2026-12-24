@@ -128,3 +128,9 @@ def apply(song, params, version):
             'nativeReturned': native_returned, 'returnedNoteIds': returned, 'addedNoteIds': added_ids,
             'insertionVerified': verified, 'existingNotesPreserved': preserved,
             'hiddenExpressionVerified': False, 'error': error, 'observed': observed}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    if method == "get_midi_note_insertion_context":
+        return context(song, params, state_version)
+    return apply(song, params, state_version)

@@ -77,3 +77,33 @@ def handle_panic(song, method, params, state_version, application=None, fingerpr
     if method == "panic":
         song.stop_playing()
         return {"stateVersion": state_version + 1, "isPlaying": song.is_playing}
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_panic(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_tempo(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_transport_context(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_transport_play(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_4(song, request, method, params, state_version, application, fingerprint):
+    return handle_transport_stop(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_5(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_transport_recording_context(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "panic": _dispatch_0,
+        "set_tempo": _dispatch_1,
+        "set_transport_context": _dispatch_2,
+        "transport_play": _dispatch_3,
+        "transport_stop": _dispatch_4,
+        "set_transport_recording_context": _dispatch_5,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

@@ -21,6 +21,6 @@ test('scene capture requires explicit selected anchor and name and stays outside
   const service=new ToolService({bridge:{request:async()=>{throw Error('invalid requests must not reach Live');}}}),route=createRouter(service),core=createRouter(service,{toolProfile:'core'});
   const tool=(await listedTools(route)).find(tool=>tool.name==='capture_session_scene');
   assert.equal(tool.annotations.readOnlyHint,false);assert.equal(tool.annotations.destructiveHint,true);
-  for(const args of [{name:'Jam',expectedStateVersion:4},{afterSceneId:'scene-0',name:'bad\nname',expectedStateVersion:4},{afterSceneId:'scene-0',name:'Jam'}])assert.equal((await route({id:1,method:'tools/call',params:{name:'capture_session_scene',arguments:args}})).error.code,-32602);
+  for(const args of [{name:'Jam',expectedStateVersion:4},{afterSceneId:'scene-0',name:'bad\nname',expectedStateVersion:4},{afterSceneId:'scene-0',name:'Jam'}]){const invalid=await route({id:1,method:'tools/call',params:{name:'capture_session_scene',arguments:args}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);}
   assert.equal((await core({id:2,method:'tools/call',params:{name:'capture_session_scene',arguments:{afterSceneId:'scene-0',name:'Jam',expectedStateVersion:4}}})).error.code,-32601);
 });

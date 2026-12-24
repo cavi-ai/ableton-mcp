@@ -83,3 +83,7 @@ def source(song, params, version):
                           'session': bool(song.session_record), 'countingIn': bool(getattr(song, 'is_counting_in', False)),
                           'armed': bool(track.arm), 'pending': pending},
             'contentSha256': hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)

@@ -20,3 +20,21 @@ def handle_set_group_fold_state(song, method, params, state_version, application
             raise ValueError("track is not a group")
         track.fold_state = 1 if params["folded"] else 0
         return {"stateVersion": state_version + 1, "track": _track_record(song, track, track_index)}
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_track_freeze_state(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_group_fold_state(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_track_freeze_state(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "get_track_freeze_state": _dispatch_0,
+        "set_group_fold_state": _dispatch_1,
+        "set_track_freeze_state": _dispatch_2,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

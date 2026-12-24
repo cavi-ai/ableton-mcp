@@ -244,3 +244,45 @@ def handle_create_audio_clip(song, method, params, state_version, application=No
         result = _clip_list(song, params["trackId"], state_version + 1)
         result["importedFile"] = {"path": path, **descriptor}
         return result
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_add_audio_warp_marker(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_create_audio_clip(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_crop_audio_clip(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_audio_clip_state(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_4(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_audio_source_beat_times(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_5(song, request, method, params, state_version, application, fingerprint):
+    return handle_move_audio_warp_marker(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_6(song, request, method, params, state_version, application, fingerprint):
+    return handle_quantize_audio_clip(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_7(song, request, method, params, state_version, application, fingerprint):
+    return handle_remove_audio_warp_marker(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_8(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_audio_clip_state(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "add_audio_warp_marker": _dispatch_0,
+        "create_audio_clip": _dispatch_1,
+        "crop_audio_clip": _dispatch_2,
+        "get_audio_clip_state": _dispatch_3,
+        "get_audio_source_beat_times": _dispatch_4,
+        "move_audio_warp_marker": _dispatch_5,
+        "quantize_audio_clip": _dispatch_6,
+        "remove_audio_warp_marker": _dispatch_7,
+        "set_audio_clip_state": _dispatch_8,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

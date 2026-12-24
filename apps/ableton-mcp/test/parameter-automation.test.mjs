@@ -53,7 +53,7 @@ test('Return and Main plans warn about their stage while arbitrary fields and se
  const f=fixture();await assert.rejects(()=>f.service.call('re_enable_parameter_automation',{...f.args,trackId:'track-00'}));
  const route=createRouter(f.service);
  const invalid=await route({id:1,method:'tools/call',params:{name:'re_enable_parameter_automation',arguments:{...f.args,allParameters:true}}});
- assert.equal(invalid.error.code,-32602);
+ assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);
 });
 
 test('handoff tools remain all-profile',async()=>{

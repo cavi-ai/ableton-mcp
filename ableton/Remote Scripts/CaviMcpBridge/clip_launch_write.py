@@ -82,3 +82,26 @@ def handle_launch_clip(song, method, params, state_version, application=None, fi
             observed.update(recordingRequested=True, recordingVerified=False,
                             limitation="Live accepted the recording request; inspect the clip's recording state, length and content before relying on the take.")
         return observed
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_launch_clip(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_launch_scene(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_clip_slot_stop_button(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_stop_all_clips(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "launch_clip": _dispatch_0,
+        "launch_scene": _dispatch_1,
+        "set_clip_slot_stop_button": _dispatch_2,
+        "stop_all_clips": _dispatch_3,
+        "stop_clip": _dispatch_0,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

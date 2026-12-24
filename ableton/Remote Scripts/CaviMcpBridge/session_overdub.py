@@ -138,3 +138,7 @@ def change(song, params, version):
             "scopeVerified": scope_verified, "scopeError": scope_error,
             "requiresInspection": not verified or not scope_verified or error is not None, "error": error,
             "observationError": observation_error, "observed": observed}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if request["method"] == "get_session_midi_overdub_context" else change)(song, request.get("params", {}), state_version)

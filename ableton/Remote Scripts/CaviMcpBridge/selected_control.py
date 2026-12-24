@@ -181,3 +181,11 @@ def apply(song, params, version):
                 'observed': observed, 'selection': current, 'error': error if verified or error else 'selected-control readback did not match the confirmed plan'}
     except Exception as failure:
         return {**result, 'observationError': str(failure)[:600]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    if method == "get_selected_parameter_context":
+        return context(song, state_version)
+    if method == "get_selected_parameter_edit_context":
+        return prepare(song, params, state_version)
+    return apply(song, params, state_version)

@@ -215,3 +215,8 @@ def finish(song, params, version):
     result = {**read(song, params, version + 1), 'handleReleased': True}
     del _holds[params['holdId']]
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return {"get_session_clip_hold_source": source, "hold_session_clip": start,
+            "get_session_clip_hold": read, "finish_session_clip_hold": finish}[method](song, params, state_version)

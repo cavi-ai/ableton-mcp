@@ -72,3 +72,7 @@ def validate(song, params, version):
         raise ValueError('resolve frozen state, recording and count-in before selected-note edits')
     if any(change['noteId'] not in current['noteIds'] for change in params['changes']):
         raise ValueError('note-property changes must stay within the observed note selection')
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song, params, state_version)

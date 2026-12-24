@@ -96,3 +96,8 @@ def apply(song, params, version):
         error = f'{error}; readback: {failure}' if error else f'readback: {failure}'
     return {'stateVersion': version + 1, 'trackId': params['trackId'], 'clipId': params['clipId'],
             'nativeReturned': returned, 'timeScalingVerified': verified, 'error': error, 'observed': observed}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return apply(song, params, state_version)
+

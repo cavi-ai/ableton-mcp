@@ -24,6 +24,9 @@ test("MCP cancellation prevents a confirmed queued write through the production 
     return JSON.parse(line.value);
   };
   const command = async name => { driver.stdin.write(`${name}\n`); return next(); };
+  assert.deepEqual(await next(), { ready: true });
+  const runtime = createConfiguredService({ ABLETON_MCP_BRIDGE_SOCKET: path });
+  t.after(() => runtime.close());
   t.after(async () => {
     driver.stdin.end("stop\n");
     if (driver.exitCode === null) {
@@ -33,9 +36,6 @@ test("MCP cancellation prevents a confirmed queued write through the production 
     }
     await rm(directory, { recursive: true, force: true });
   });
-  assert.deepEqual(await next(), { ready: true });
-  const runtime = createConfiguredService({ ABLETON_MCP_BRIDGE_SOCKET: path });
-  t.after(() => runtime.close());
   const input = new PassThrough(), output = new PassThrough();
   const replies = createInterface({ input: output })[Symbol.asyncIterator]();
   const running = runStdio({ service: runtime.service, input, output });

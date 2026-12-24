@@ -43,3 +43,7 @@ def handle_set_song_musical_context(song, method, params, state_version, applica
                     raise RuntimeError(f"song musical context edit failed: {error}; rollback failed: {rollback_error}; use Live undo") from error
                 raise
         return _song_musical_context(song, state_version + 1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_song_musical_context(song, method, params, state_version, application, fingerprint)

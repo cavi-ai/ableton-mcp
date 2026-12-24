@@ -26,6 +26,6 @@ test('a changed file invalidates import before native mutation',async t=>{
 });
 test('audio Arrangement import requires explicit valid arguments and stays outside core',async t=>{
  const f=await fixture(t),route=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
- for(const change of [{name:''},{name:'bad\nname'},{startBeats:-1},{sourcePath:undefined}])assert.equal((await route({id:1,method:'tools/call',params:{name:'create_arrangement_audio_clip',arguments:{...f.args,...change}}})).error.code,-32602);
+ for(const change of [{name:''},{name:'bad\nname'},{startBeats:-1},{sourcePath:undefined}]){const invalid=await route({id:1,method:'tools/call',params:{name:'create_arrangement_audio_clip',arguments:{...f.args,...change}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);}
  assert.equal((await core({id:2,method:'tools/call',params:{name:'create_arrangement_audio_clip',arguments:f.args}})).error.code,-32601);assert.equal(f.writes(),0);
 });

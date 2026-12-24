@@ -79,3 +79,7 @@ def source(song, params, version):
                         "launchQuantization": int(song.clip_trigger_quantization),
                         "midiRecordingQuantization": int(song.midi_recording_quantization)},
             "launchQuantizationChoices": [{"value": value, "name": name} for value, name in enumerate(CLIP_QUANTIZATION_NAMES)]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)

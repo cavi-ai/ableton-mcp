@@ -138,5 +138,7 @@ test("invalid browser roots are rejected before service dispatch", async () => {
   const invalid = await route({ id: 2, method: "tools/call", params: {
     name: "get_browser_items", arguments: { root: "not-a-root" }
   } });
-  assert.equal(invalid.error?.code, -32602);
+  assert.equal(invalid.error, undefined);
+  assert.equal(invalid.result.isError, true);
+  assert.match(invalid.result.content[0].text, /root|invalid tool arguments/);
 });

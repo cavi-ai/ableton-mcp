@@ -110,3 +110,8 @@ def apply(song, params, version, copy_other=False):
     except Exception as error:
         result['verificationError'] = str(error)
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context(song, params, state_version) if method == "get_device_ab_context" else
+            apply(song, params, state_version, copy_other=method == "copy_device_ab_slot"))

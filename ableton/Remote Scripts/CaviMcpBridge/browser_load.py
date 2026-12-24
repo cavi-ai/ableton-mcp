@@ -95,3 +95,7 @@ def effects(song, before):
             'sceneEffect': {'kind': scene_kind, 'addedScenes': [{'id': f'scene-{i}', 'name': scenes[i].name} for i in scene_added],
                             'removedSceneIds': scene_removed, 'oldOrderPreserved': scene_order},
             'scope': 'Immediate native object changes only. Concurrent changes are not attributable to the load; unchanged does not prove completion. Clip inventories contain no note, controller or file-content comparison. Re-read current IDs before further edits; never replay an uncertain load or delete partial imports automatically.'}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song, application, params, state_version)

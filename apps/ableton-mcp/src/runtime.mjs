@@ -44,6 +44,6 @@ export function createConfiguredService(environment = process.env, { persistentC
         formats: ["cavi-midi-feel-v1"] }), browserMetadata });
   return {
     service,
-    close: () => { browserLibrary?.close(); catalog.close(); }
+    close: () => { bridge.close(); browserLibrary?.close(); catalog.close(); }
   };
 }

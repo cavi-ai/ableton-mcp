@@ -104,3 +104,9 @@ def apply(song, params, version):
             'remainingRequestedNoteIds': remaining, 'unexpectedAddedNoteIds': added,
             'unrequestedNotesPreserved': preserved, 'targetIdentityPreserved': identity,
             'deletedExpressionBackedUp': False, 'error': error, 'observed': observed}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    if method == "get_midi_note_removal_context":
+        return context(song, params, state_version)
+    return apply(song, params, state_version)

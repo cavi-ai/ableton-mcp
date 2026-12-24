@@ -39,5 +39,5 @@ test('crop is an all-profile destructive writer and rejects invented crop limits
  const f=fixture(),all=createRouter(f.service,{toolProfile:'all'}),core=createRouter(f.service,{toolProfile:'core'});
  const tools=await listedTools(all),crop=tools.find(t=>t.name==='crop_midi_clip');assert.ok(crop);assert.equal(crop.annotations.readOnlyHint,false);assert.equal(crop.annotations.destructiveHint,true);
  assert.equal((await core({id:2,method:'tools/call',params:{name:'crop_midi_clip',arguments:f.args}})).error.code,-32601);
- assert.equal((await all({id:3,method:'tools/call',params:{name:'crop_midi_clip',arguments:{...f.args,startBeats:0}}})).error.code,-32602);
+ const invalid=await all({id:3,method:'tools/call',params:{name:'crop_midi_clip',arguments:{...f.args,startBeats:0}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);
 });

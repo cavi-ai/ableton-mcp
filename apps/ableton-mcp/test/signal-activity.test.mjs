@@ -24,7 +24,7 @@ test("signal snapshot rejects missing targets and mutation or sampling options b
   let calls = 0;
   const service = new ToolService({bridge: {request: async () => {calls++;}}}), route = createRouter(service);
   for (const args of [{}, {trackId: "master", dryRun: false}, {trackId: "track-0", durationSeconds: 10}]) {
-    assert.equal((await route({id: 1, method: "tools/call", params: {name: "get_track_signal_activity", arguments: args}})).error?.code, -32602);
+    const invalid = await route({id: 1, method: "tools/call", params: {name: "get_track_signal_activity", arguments: args}}); assert.equal(invalid.error, undefined); assert.equal(invalid.result.isError, true); assert.match(invalid.result.content[0].text, /invalid tool arguments/);
   }
   assert.equal(calls, 0);
 });
@@ -48,7 +48,7 @@ test("batch signal scope is exclusive bounded and unique before native access", 
   for (const args of [{trackIds: []}, {trackIds: ["master", "master"]}, {trackIds: [1]},
     {trackIds: "master"}, {trackIds: Array.from({length: 65}, (_, n) => `track-${n}`)},
     {trackId: "master", trackIds: ["track-0"]}, {trackIds: ["master"], durationSeconds: 1}]) {
-    assert.equal((await route({id: 1, method: "tools/call", params: {name: "get_track_signal_activity", arguments: args}})).error?.code, -32602);
+    const invalid = await route({id: 1, method: "tools/call", params: {name: "get_track_signal_activity", arguments: args}}); assert.equal(invalid.error, undefined); assert.equal(invalid.result.isError, true); assert.match(invalid.result.content[0].text, /invalid tool arguments/);
   }
   assert.equal(calls, 0);
 });

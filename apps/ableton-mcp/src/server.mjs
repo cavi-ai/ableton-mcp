@@ -167,8 +167,8 @@ export function createRouter(service, options = {}) {
         }
         if (!visibleToolNames.has(params.name)) throw Object.assign(new Error(`unknown tool: ${params.name}`), { code: -32601 });
         const args = params.arguments === undefined ? {} : params.arguments;
-        validateToolArguments(params.name, args);
         try {
+          validateToolArguments(params.name, args);
           const value = await service.call(params.name, args);
           validateToolResult(params.name, value, args);
           const output = withRuntimeIdentity(params.name, value);

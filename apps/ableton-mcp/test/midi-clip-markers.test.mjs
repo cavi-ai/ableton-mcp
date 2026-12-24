@@ -43,5 +43,5 @@ test('marker writer is all-profile and refuses wrong units at the MCP boundary',
  const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
  const tools=await listedTools(all),tool=tools.find(t=>t.name==='set_midi_clip_markers');assert.ok(tool);assert.equal(tool.annotations.readOnlyHint,false);
  assert.equal((await core({id:2,method:'tools/call',params:{name:'set_midi_clip_markers',arguments:f.args}})).error.code,-32601);
- assert.equal((await all({id:3,method:'tools/call',params:{name:'set_midi_clip_markers',arguments:{...f.args,startSeconds:2}}})).error.code,-32602);
+ const invalid=await all({id:3,method:'tools/call',params:{name:'set_midi_clip_markers',arguments:{...f.args,startSeconds:2}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);
 });

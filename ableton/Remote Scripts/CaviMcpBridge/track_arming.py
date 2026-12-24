@@ -177,3 +177,17 @@ def complete(song, operation, version):
 
 def apply(song, params, version):
     return complete(song, begin(song, params, version), version+1)
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return apply(song, params, state_version)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return context(song, params, state_version)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "arm_track": _dispatch_0,
+        "get_track_arm_context": _dispatch_1,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

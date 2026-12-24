@@ -74,7 +74,7 @@ test('individual audio export is all-profile only and rejects invalid effect sco
   const calls=[],service=new ToolService({bridge:{request:async(...x)=>{calls.push(x);throw Error('not needed');}}});
   const all=createRouter(service),core=createRouter(service,{toolProfile:'core'});
   const listed=await listedTools(all);assert.ok(listed.some(x=>x.name==='export_audio_track')); const discoveryCalls=calls.length;
-  for(const input of [{...args,includeReturnMainEffects:'yes'},{...args,trackId:undefined}])assert.equal((await all({id:2,method:'tools/call',params:{name:'export_audio_track',arguments:input}})).error?.code,-32602);
+  for(const input of [{...args,includeReturnMainEffects:'yes'},{...args,trackId:undefined}]){const invalid=await all({id:2,method:'tools/call',params:{name:'export_audio_track',arguments:input}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);}
   assert.equal((await core({id:3,method:'tools/call',params:{name:'export_audio_track',arguments:args}})).error?.code,-32601);assert.equal(calls.length,discoveryCalls);
 });
 test('a changed native selected track preserves the dialog without Export, Save or cleanup input',async t=>{

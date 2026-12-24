@@ -72,5 +72,5 @@ test('override stays all-profile',async()=>{
  const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
  const tools=(await listedTools(all));assert.ok(tools.some(t=>t.name==='override_parameter_automation'));
  assert.equal((await core({id:2,method:'tools/call',params:{name:'override_parameter_automation',arguments:f.args}})).error.code,-32601);
- const invalid=await all({id:3,method:'tools/call',params:{name:'override_parameter_automation',arguments:{...f.args,targetDisplay:'600 Hz'}}});assert.equal(invalid.error.code,-32602);
+ const invalid=await all({id:3,method:'tools/call',params:{name:'override_parameter_automation',arguments:{...f.args,targetDisplay:'600 Hz'}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);
 });

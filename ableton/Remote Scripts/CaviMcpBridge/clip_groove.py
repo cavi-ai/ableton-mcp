@@ -95,3 +95,26 @@ def handle_create_groove(song, method, params, state_version, application=None, 
             if name is not None:
                 groove.name = name.strip()
         return _song_musical_context(song, state_version + 1)
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_create_groove(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return context(song, params, state_version)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_clip_groove_removal_context(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_groove(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "create_groove": _dispatch_0,
+        "get_clip_groove_context": _dispatch_1,
+        "get_clip_groove_removal_context": _dispatch_2,
+        "prepare_clip_groove_removal": _dispatch_2,
+        "set_groove": _dispatch_3,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

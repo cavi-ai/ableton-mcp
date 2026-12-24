@@ -15,3 +15,7 @@ def handle_get_instrument_comparison_adoption_source(song, method, params, state
                     "get_instrument_comparison": instrument_comparison.read_comparison,
                     "select_instrument_comparison": instrument_comparison.select}
         return handlers[method](song, params, state_version)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_instrument_comparison_adoption_source(song, method, params, state_version, application, fingerprint)

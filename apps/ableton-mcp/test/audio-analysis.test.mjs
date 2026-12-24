@@ -532,7 +532,9 @@ test("MCP audio analysis validates bounded windows before running analysis", asy
     { sourcePath: "/audio.wav", includePitch: "yes" }
   ]) {
     const reply = await route({ id: 2, method: "tools/call", params: { name: "analyze_audio_file", arguments: arguments_ } });
-    assert.equal(reply.error.code, -32602);
+    assert.equal(reply.error, undefined);
+    assert.equal(reply.result.isError, true);
+    assert.match(reply.result.content[0].text, /invalid tool arguments/);
   }
   const remote = await route({ id: 3, method: "tools/call", params: { name: "analyze_audio_file", arguments: { sourcePath: "https://example.com/a.wav" } } });
   assert.equal(remote.error, undefined);

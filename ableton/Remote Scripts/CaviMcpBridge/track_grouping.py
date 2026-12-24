@@ -424,3 +424,9 @@ def ungroup_status(song, params, version):
             'ungroupVerified': bool(verified), 'inspectionRequired': not verified and not unchanged,
             **({'error': error} if error else {}),
             'limitation': 'The Group and its processing/mixer stage are removed. Checks retained descendants, hierarchy, exposed material and existing track/sidechain controls. Excludes hidden plug-in state, complete automation and external file bytes; does not prove audio equivalence or saved state. IDs and numbered labels shift. No automatic undo or regrouping.'}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handler = {"get_track_grouping_source": source, "get_track_grouping_status": status,
+               "get_track_ungrouping_source": ungroup_source, "get_track_ungrouping_status": ungroup_status}[method]
+    return handler(song, params, state_version)

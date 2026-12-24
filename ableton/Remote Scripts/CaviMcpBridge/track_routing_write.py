@@ -147,3 +147,29 @@ def handle_route_tracks_to_return_bus(song, method, params, state_version, appli
             routing = _track_routing(song, track_id, state_version + 1)
             observed_routes.append({"trackId": track_id, "mixer": mixer, "routing": routing})
         return {"stateVersion": state_version + 1, "returnTrackId": return_id, "routes": observed_routes}
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_track_midi_routing(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_track_routing(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_route_tracks_to_bus(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_route_tracks_to_return_bus(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_4(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_track_midi_routing(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "get_track_midi_routing": _dispatch_0,
+        "get_track_routing": _dispatch_1,
+        "route_tracks_to_bus": _dispatch_2,
+        "route_tracks_to_return_bus": _dispatch_3,
+        "set_track_midi_routing": _dispatch_4,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

@@ -52,7 +52,7 @@ test('pan tools are all-profile only',async()=>{
  const tools=(await listedTools(all));
  assert.equal(tools.find(t=>t.name==='get_mixer_panning_context').annotations.readOnlyHint,true);
  assert.ok(tools.some(t=>t.name==='set_mixer_panning'));
- const mixed=await all({id:2,method:'tools/call',params:{name:'set_mixer_panning',arguments:{...f.args,mode:'splitStereo'}}});assert.equal(mixed.error.code,-32602);
+ const mixed=await all({id:2,method:'tools/call',params:{name:'set_mixer_panning',arguments:{...f.args,mode:'splitStereo'}}});assert.equal(mixed.error,undefined);assert.equal(mixed.result.isError,true);assert.match(mixed.result.content[0].text,/invalid tool arguments/);
  assert.equal((await core({id:3,method:'tools/call',params:{name:'get_mixer_panning_context',arguments:{trackId:'track-0'}}})).error.code,-32601);
 });
 

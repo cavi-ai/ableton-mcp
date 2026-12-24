@@ -116,3 +116,7 @@ def handle_create_midi_clip(song, method, params, state_version, application=Non
         return {"stateVersion": state_version + 1, "trackId": params["trackId"],
                 "clip": {"id": params["clipId"], "name": clip.name, "hasClip": True,
                          "lengthBeats": clip.length, "noteCount": len(notes), "isPlaying": clip.is_playing}}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return handle_create_midi_clip(song, method, params, state_version, application, fingerprint)

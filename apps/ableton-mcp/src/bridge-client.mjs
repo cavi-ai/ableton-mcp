@@ -20,93 +20,209 @@ export class UnixBridgeClient {
     this.socketPath = socketPath;
     this.timeoutMs = timeoutMs;
     this.maxBytes = maxBytes;
+    this.socket = null;
+    this.buffer = Buffer.alloc(0);
+    this.ready = null;
+    this.handshakeId = null;
+    this.waiters = new Map();
+  }
+
+  close() {
+    this.#drop(failure("BRIDGE_TRANSPORT", "bridge connection closed before all replies",
+      this.waiters.size ? "unknown" : "not_executed"));
   }
 
   request(method, params = {}, options = {}) {
     return this.requestMany([{ method, params }], options).then(results => results[0]);
   }
 
-  requestMany(requests, { signal = requestSignal() } = {}) {
-    if (!Array.isArray(requests) || !requests.length) return Promise.reject(new Error("bridge batch must not be empty"));
-    if (signal?.aborted) return Promise.reject(failure("BRIDGE_CANCELLED", "bridge request cancelled before transmission", "not_executed"));
+  async requestMany(requests, { signal = requestSignal() } = {}) {
+    if (!Array.isArray(requests) || !requests.length) throw new Error("bridge batch must not be empty");
+    if (signal?.aborted) throw failure("BRIDGE_CANCELLED", "bridge request cancelled before transmission", "not_executed");
+    const startedAt = performance.now();
+    const progress = { phase: "connect", socketConnected: false, protocolValidated: false,
+      requestTransmitted: false, requestCount: requests.length, repliesReceived: 0 };
+    const timeoutMs = requests.some(request => request.method === "set_group_system_snapshot")
+      ? Math.max(this.timeoutMs, 60000) : this.timeoutMs;
+    const deadlineUnixMs = Date.now() + timeoutMs;
+    const messages = requests.map(({ method, params = {} }) => ({ id: randomUUID(), method, params, deadlineUnixMs }));
+    const requestIds = messages.map(message => message.id);
+    const attach = (error) => {
+      error.bridgeProgress = { ...progress, elapsedMs: performance.now() - startedAt };
+      return error;
+    };
+    try {
+      await this.#ensureReady(progress, timeoutMs, signal);
+      if (Date.now() >= deadlineUnixMs || signal?.aborted)
+        throw failure("BRIDGE_CANCELLED", "bridge request cancelled before transmission", "not_executed", requestIds);
+      progress.protocolValidated = true;
+      progress.phase = "response";
+      progress.requestTransmitted = true;
+      return await this.#exchange(messages, progress, timeoutMs, signal, requestIds);
+    } catch (error) {
+      throw error?.bridgeProgress ? error : attach(error);
+    }
+  }
+
+  #ensureReady(progress, timeoutMs, signal) {
+    if (this.socket && !this.socket.destroyed && this.ready === true) {
+      progress.socketConnected = true;
+      progress.protocolValidated = true;
+      progress.phase = "handshake";
+      return Promise.resolve();
+    }
+    if (this.ready && this.ready !== true) return this.ready.then(() => {
+      progress.socketConnected = true;
+      progress.protocolValidated = true;
+      progress.phase = "handshake";
+    });
+    this.ready = this.#connect(progress, timeoutMs, signal).then(() => { this.ready = true; }, (error) => {
+      this.ready = null;
+      throw error;
+    });
+    return this.ready;
+  }
+
+  #connect(progress, timeoutMs, signal) {
     return new Promise((resolve, reject) => {
-      const startedAt = performance.now();
-      const progress = { phase: 'connect', socketConnected: false, protocolValidated: false,
-        requestTransmitted: false, requestCount: requests.length, repliesReceived: 0 };
-      const timeoutMs = requests.some(request => request.method === "set_group_system_snapshot")
-        ? Math.max(this.timeoutMs, 60000) : this.timeoutMs;
-      const deadlineUnixMs = Date.now() + timeoutMs;
-      const messages = requests.map(({ method, params = {} }) => ({ id: randomUUID(), method, params, deadlineUnixMs }));
       const handshakeId = randomUUID();
-      const pending = new Map(messages.map((message, index) => [message.id, index]));
-      const results = new Array(messages.length);
+      this.handshakeId = handshakeId;
+      this.buffer = Buffer.alloc(0);
       const socket = createConnection(this.socketPath);
-      let buffer = Buffer.alloc(0);
+      this.socket = socket;
       let settled = false;
-      let transmitted = false;
-      const outcome = () => transmitted ? "unknown" : "not_executed";
-      const requestIds = messages.map(message => message.id);
-      const finish = (callback, value, flush = false) => {
+      const finish = (callback, value) => {
         if (settled) return;
         settled = true;
-        if (callback === reject) value.bridgeProgress = { ...progress, elapsedMs: performance.now() - startedAt };
         clearTimeout(timer);
         signal?.removeEventListener("abort", abort);
-        if (callback === resolve) socket.end();
-        else if (flush) socket.destroySoon();
-        else socket.destroy();
         callback(value);
+      };
+      const abort = () => {
+        this.#drop(failure("BRIDGE_CANCELLED", "bridge request cancelled", "not_executed"));
+        finish(reject, failure("BRIDGE_CANCELLED", "bridge request cancelled before transmission", "not_executed"));
+      };
+      const timer = setTimeout(() => {
+        this.#drop(failure("BRIDGE_TIMEOUT", "bridge request timed out: get_bridge_protocol", "not_executed"));
+        finish(reject, failure("BRIDGE_TIMEOUT", "bridge request timed out: get_bridge_protocol", "not_executed"));
+      }, timeoutMs);
+      signal?.addEventListener("abort", abort, { once: true });
+      socket.on("error", (error) => {
+        progress.phase = progress.socketConnected ? "handshake" : "connect";
+        if (!settled) finish(reject, failure("BRIDGE_TRANSPORT", error.message, "not_executed"));
+        if (this.socket === socket) this.#drop(failure("BRIDGE_TRANSPORT", error.message,
+          this.waiters.size ? "unknown" : "not_executed"));
+      });
+      socket.on("close", () => {
+        if (!settled) finish(reject, failure("BRIDGE_TRANSPORT", "bridge connection closed before all replies", "not_executed"));
+        if (this.socket === socket) this.#drop(failure("BRIDGE_TRANSPORT", "bridge connection closed before all replies",
+          this.waiters.size ? "unknown" : "not_executed"));
+      });
+      socket.once("connect", () => {
+        if (settled) return;
+        progress.socketConnected = true;
+        progress.phase = "handshake";
+        socket.write(encodeBridgeMessage({ id: handshakeId, method: "get_bridge_protocol", params: {} }));
+      });
+      socket.on("data", (chunk) => this.#onData(chunk));
+      this.waiters.set(handshakeId, {
+        resolve: (message) => {
+          if (message.error || message.result?.version !== 2 || !message.result?.requestDeadlines ||
+              !message.result?.requestCancellation) {
+            this.#drop(failure("BRIDGE_UPGRADE_REQUIRED",
+              "reinstall the packaged bridge and reload CaviMcpBridge in Live to enable request cancellation", "not_executed"));
+            finish(reject, failure("BRIDGE_UPGRADE_REQUIRED",
+              "reinstall the packaged bridge and reload CaviMcpBridge in Live to enable request cancellation", "not_executed"));
+            return;
+          }
+          this.handshakeId = null;
+          progress.protocolValidated = true;
+          finish(resolve);
+        },
+        reject: (error) => finish(reject, error)
+      });
+    });
+  }
+
+  #exchange(messages, progress, timeoutMs, signal, requestIds) {
+    return new Promise((resolve, reject) => {
+      const pending = new Map(messages.map((message, index) => [message.id, index]));
+      const results = new Array(messages.length);
+      let settled = false;
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+        for (const id of pending.keys()) this.waiters.delete(id);
+        callback(value);
+      };
+      const fail = (error, drop = false) => {
+        if (drop) this.#drop(error);
+        finish(reject, error);
       };
       const cancel = (code, message) => {
         if (settled) return;
-        if (transmitted && !socket.destroyed) {
-          // Flush cancellation before closing; disconnect also invalidates queued work.
-          socket.end(encodeBridgeMessage({ cancelRequestIds: [...pending.keys()] }));
+        if (this.socket && !this.socket.destroyed) {
+          this.socket.write(encodeBridgeMessage({ cancelRequestIds: [...pending.keys()] }));
         }
-        finish(reject, failure(code, message, outcome(), requestIds), transmitted);
+        fail(failure(code, message, "unknown", requestIds), true);
       };
       const abort = () => cancel("BRIDGE_CANCELLED", "bridge request cancelled");
       const timer = setTimeout(() => {
         cancel("BRIDGE_TIMEOUT", `bridge request timed out: ${messages.map(message => message.method).join(", ")}`);
       }, timeoutMs);
       signal?.addEventListener("abort", abort, { once: true });
-      socket.once("error", (error) => finish(reject, failure("BRIDGE_TRANSPORT", error.message, outcome(), requestIds)));
-      socket.once("close", () => finish(reject, failure("BRIDGE_TRANSPORT", "bridge connection closed before all replies", outcome(), requestIds)));
-      socket.once("connect", () => {
-        if (settled) return;
-        progress.socketConnected = true;
-        progress.phase = 'handshake';
-        socket.write(encodeBridgeMessage({ id: handshakeId, method: "get_bridge_protocol", params: {} }));
-      });
-      socket.on("data", (chunk) => {
-        if (settled) return;
-        try {
-          const decoded = decodeBridgeLines(Buffer.concat([buffer, chunk]), { maxBytes: this.maxBytes });
-          buffer = decoded.remainder;
-          for (const message of decoded.messages) {
-            if (message.id === handshakeId && !transmitted) {
-              if (message.error || message.result?.version !== 2 || !message.result?.requestDeadlines ||
-                  !message.result?.requestCancellation) return finish(reject, failure("BRIDGE_UPGRADE_REQUIRED",
-                "reinstall the packaged bridge and reload CaviMcpBridge in Live to enable request cancellation", "not_executed"));
-              progress.protocolValidated = true;
-              if (Date.now() >= deadlineUnixMs || signal?.aborted) return cancel("BRIDGE_CANCELLED", "bridge request cancelled before transmission");
-              transmitted = true;
-              progress.phase = 'response';
-              progress.requestTransmitted = true;
-              socket.write(Buffer.concat(messages.map(encodeBridgeMessage)));
-              continue;
-            }
-            if (!pending.has(message.id)) continue;
+      for (const message of messages) {
+        this.waiters.set(message.id, {
+          resolve: (reply) => {
+            if (settled) return;
             progress.repliesReceived++;
-            if (message.error) return finish(reject, failure(message.error.code ?? "BRIDGE_REQUEST_FAILED",
-              message.error.message, messages.length === 1 && message.error.outcome === "not_executed"
-                ? "not_executed" : "unknown", requestIds));
-            results[pending.get(message.id)] = message.result;
-            pending.delete(message.id);
-          }
-          if (!pending.size) finish(resolve, results);
-        } catch (error) { finish(reject, failure("BRIDGE_PROTOCOL", error.message, outcome(), requestIds)); }
-      });
+            if (reply.error) {
+              fail(failure(reply.error.code ?? "BRIDGE_REQUEST_FAILED", reply.error.message,
+                messages.length === 1 && reply.error.outcome === "not_executed" ? "not_executed" : "unknown",
+                requestIds));
+              return;
+            }
+            results[pending.get(reply.id)] = reply.result;
+            pending.delete(reply.id);
+            if (!pending.size) finish(resolve, results);
+          },
+          reject: (error) => fail(error)
+        });
+      }
+      try {
+        this.socket.write(Buffer.concat(messages.map(encodeBridgeMessage)));
+      } catch (error) {
+        fail(failure("BRIDGE_TRANSPORT", error.message, "unknown", requestIds), true);
+      }
     });
+  }
+
+  #onData(chunk) {
+    try {
+      const decoded = decodeBridgeLines(Buffer.concat([this.buffer, chunk]), { maxBytes: this.maxBytes });
+      this.buffer = decoded.remainder;
+      for (const message of decoded.messages) {
+        const waiter = this.waiters.get(message.id);
+        if (!waiter) continue;
+        this.waiters.delete(message.id);
+        waiter.resolve(message);
+      }
+    } catch (error) {
+      this.#drop(failure("BRIDGE_PROTOCOL", error.message, this.waiters.size ? "unknown" : "not_executed"));
+    }
+  }
+
+  #drop(error) {
+    const socket = this.socket;
+    this.socket = null;
+    this.ready = null;
+    this.handshakeId = null;
+    this.buffer = Buffer.alloc(0);
+    const waiters = [...this.waiters.values()];
+    this.waiters.clear();
+    if (socket && !socket.destroyed) socket.destroy();
+    for (const waiter of waiters) waiter.reject(error);
   }
 }
