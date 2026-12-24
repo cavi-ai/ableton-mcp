@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `serve` keeps one Unix bridge connection open until the process closes, observe and exact-tool `tools/list` attach discovery examples, `open_live_set` advertises a portable object schema, and `doctor` fails when the loaded Remote Script copy differs from the packaged files.
+- Invalid `tools/call` arguments return `isError` text that names the parameter.
 - `import_midi_file` writes a local file's notes into an empty Session slot through the bridge by default, with no Live window; `route: "nativeDialog"` keeps Live's picker. Files with non-note events, several note tracks or channels, overlapping notes or SMPTE time are refused before any write.
 - The native MIDI import picker is cancelled after any failure before Open, including a lost picker reply or a file outside the visible columns, and `pickerCancelled` reports the result.
 - `save_live_set` refuses a Set outside a Project folder at planning and cancels Live's outside-Project and older-version save prompts in the background, reporting `savePrompt` and `saveAsRequired`; `get_live_dialog_state` and `cancel_live_export_dialog` identify and cancel those prompts.

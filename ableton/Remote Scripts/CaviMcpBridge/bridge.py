@@ -220,7 +220,7 @@ class SocketBridge:
         self.state_version = 1
         self._last_topology_signature = None
         self.deferred_request = False
-        self._clients = 0
+        self._clients = set()
         self._clients_lock = threading.Lock()
         self._max_clients = max_clients()
         self._drain_budget = drain_budget()
@@ -231,6 +231,12 @@ class SocketBridge:
 
     def stop(self):
         self.stopped.set()
+        with self._clients_lock:
+            for client in self._clients:
+                try:
+                    client.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
         try:
             _clip_hold_module().shutdown(self.control_surface.song())
             _arrangement_recording_module().shutdown(self.control_surface.song())
@@ -289,10 +295,10 @@ class SocketBridge:
                     except socket.timeout:
                         continue
                     with self._clients_lock:
-                        if self._clients >= self._max_clients:
+                        if self.stopped.is_set() or len(self._clients) >= self._max_clients:
                             client.close()
                             continue
-                        self._clients += 1
+                        self._clients.add(client)
                     threading.Thread(target=self._read_client_counted, args=(client,), daemon=True).start()
             finally:
                 _unlink_owned_socket(path, identity)
@@ -303,7 +309,7 @@ class SocketBridge:
                 self._read_client(client)
             finally:
                 with self._clients_lock:
-                    self._clients -= 1
+                    self._clients.remove(client)
 
     def _read_client(self, client):
         buffer = b""
@@ -311,7 +317,7 @@ class SocketBridge:
         try:
             while not self.stopped.is_set():
                 chunk = client.recv(65536)
-                if not chunk:
+                if not chunk or self.stopped.is_set():
                     return
                 messages, buffer = decode_lines(buffer + chunk)
                 replies = []

@@ -80,9 +80,10 @@ export class ToolService {
     this.liveSetLaunchTimeoutMs = liveSetLaunchTimeoutMs;
   }
 
-  discoveryExamples() {
+  discoveryExamples(readNames) {
     return discoverExamples((name, args) => this.call(name, args),
-      typeof this.bridge?.requestMany === "function" ? requests => this.bridge.requestMany(requests) : undefined);
+      typeof this.bridge?.requestMany === "function" ? requests => this.bridge.requestMany(requests) : undefined,
+      readNames);
   }
 
   async call(name, args = {}) {

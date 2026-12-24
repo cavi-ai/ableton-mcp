@@ -6,7 +6,7 @@ import { createConfiguredService } from "./runtime.mjs";
 import { toolContracts } from "./tool-contracts.mjs";
 import { compactOutputNames, extensibleToolResult, withToolErrorSchema } from "./tool-output-contracts.mjs";
 import { validateToolArguments, validateToolResult } from "./tool-validation.mjs";
-import { withDiscoveryExamples } from "./discovery-examples.mjs";
+import { discoveryReadNames, withDiscoveryExamples } from "./discovery-examples.mjs";
 import { withRequestSignal } from "./request-context.mjs";
 import { bridgeFailureDetails as requestFailure } from './bridge-client.mjs';
 import { normalizeSlices, normalizeToolNames, resourceUrisForSlices, resourceVisible, sessionSelection, toolsForSlices } from "./tool-slices.mjs";
@@ -93,15 +93,15 @@ export function sessionSurface({ toolProfile, toolSlices, toolNames } = {}) {
   if (toolNames !== undefined) {
     const names = normalizeToolNames(toolNames);
     const selected = new Set(names);
-    return { kind: "tools", toolNames: names, prompts: [], resourceUris: [], examples: false,
+    return { kind: "tools", toolNames: names, prompts: [], resourceUris: [],
       tools: Object.keys(toolContracts).filter((name) => selected.has(name)).map((name) => advertiseTool(name, true)) };
   }
   if (toolSlices !== undefined) {
     const slices = normalizeSlices(toolSlices);
-    return { kind: "slices", slices, tools: slicedTools(slices), prompts: [], resourceUris: resourceUrisForSlices(slices), examples: false };
+    return { kind: "slices", slices, tools: slicedTools(slices), prompts: [], resourceUris: resourceUrisForSlices(slices) };
   }
   const profile = toolProfile ?? "all";
-  return { kind: "profile", profile, tools: listedTools(profile), prompts: [], resourceUris, examples: true };
+  return { kind: "profile", profile, tools: listedTools(profile), prompts: [], resourceUris };
 }
 
 export function sessionLogLine(options) {
@@ -124,6 +124,7 @@ export function createRouter(service, options = {}) {
   const tools = surface.tools;
   let discovery;
   const visibleToolNames = new Set(tools.map((tool) => tool.name));
+  const discoveryReads = discoveryReadNames(tools);
   const listedResources = surface.resourceUris.filter((uri) => !uri.includes("{"))
     .map((uri) => ({ uri, name: uri, mimeType: "application/json" }));
   const listedTemplates = surface.resourceUris.filter((uri) => uri.includes("{"))
@@ -156,8 +157,8 @@ export function createRouter(service, options = {}) {
         if (!Number.isInteger(start) || start < 0)
           throw Object.assign(new Error("tools/list cursor is invalid"), { code: -32602 });
         result = pageTools(tools, start, toolsListPageSize());
-        if (result.tools.length && surface.examples && typeof service.discoveryExamples === "function") {
-          if (!discovery || start === 0) discovery = service.discoveryExamples();
+        if (result.tools.length && discoveryReads.size && typeof service.discoveryExamples === "function") {
+          if (!discovery || start === 0) discovery = service.discoveryExamples(discoveryReads);
           result.tools = withDiscoveryExamples(result.tools, await discovery);
         }
       }

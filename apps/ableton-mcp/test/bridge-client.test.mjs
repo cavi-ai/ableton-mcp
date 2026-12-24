@@ -144,8 +144,17 @@ test("batch reads share one connection and preserve order across fragmented reve
   assert.equal(new Set(received.map(request => request.id)).size, 4);
 });
 
+test("overlapping requests share the same bridge connection and handshake", async t => {
+  const { client, connections } = await listener(t, (socket, request) => {
+    socket.write(encodeBridgeMessage({ id: request.id, result: { method: request.method } }));
+  });
+  assert.deepEqual(await Promise.all([client.request("get_live_state"), client.request("list_tracks")]),
+    [{ method: "get_live_state" }, { method: "list_tracks" }]);
+  assert.equal(connections(), 1);
+});
+
 test("a completed read releases the bridge slot for another client", async t => {
-  const { client, path } = await listener(t, (socket, request) => {
+  const { client, path, connections } = await listener(t, (socket, request) => {
     socket.write(encodeBridgeMessage({ id: request.id, result: { method: request.method } }));
   }, { maxClients: 1 });
   const other = new UnixBridgeClient(path);
@@ -153,6 +162,7 @@ test("a completed read releases the bridge slot for another client", async t => 
   assert.deepEqual(await client.request("get_live_state"), { method: "get_live_state" });
   assert.deepEqual(await other.request("list_tracks"), { method: "list_tracks" });
   assert.deepEqual(await client.request("get_live_state"), { method: "get_live_state" });
+  assert.equal(connections(), 3);
 });
 
 test("the response uses the time remaining after the handshake", async t => {

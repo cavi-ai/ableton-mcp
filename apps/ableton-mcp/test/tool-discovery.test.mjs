@@ -30,6 +30,15 @@ test("tools/list reuses discovery reads across pages and refreshes on a new list
   }
 });
 
+test("observe tools/list attaches discovery examples", async () => {
+  const route = createRouter({
+    discoveryExamples: async () => ({ trackId: "track-0" })
+  }, { toolSlices: ["observe"] });
+  const listed = await route({ id: 1, method: "tools/list" });
+  const clips = listed.result.tools.find((tool) => tool.name === "list_clips");
+  assert.deepEqual(clips.inputSchema.properties.trackId.examples, ["track-0"]);
+});
+
 test("MCP discovery exposes every contracted producer tool", async () => {
   const listed = await listedTools(createRouter(new ToolService({})));
   const tools = listed;

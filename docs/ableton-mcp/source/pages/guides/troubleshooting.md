@@ -10,7 +10,7 @@ npm run cli -- doctor --json
 
 ## Distinguish connection from a Live response
 
-`doctor` makes one read-only `get_live_state` probe with the normal five-second bridge deadline. It does not retry, move focus, stop playback or restart Live. `ok` still requires a Live response with the expected version and advertised capabilities.
+`doctor` makes one read-only `get_live_state` probe with the normal five-second bridge deadline. It does not retry, move focus, stop playback or restart Live. `ok` still requires a Live response with the expected version and advertised capabilities, and the loaded Remote Script copy must match the packaged files.
 
 | Field | Meaning |
 | --- | --- |

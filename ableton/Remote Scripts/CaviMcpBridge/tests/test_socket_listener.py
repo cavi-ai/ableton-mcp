@@ -214,6 +214,29 @@ class SocketListenerTests(unittest.TestCase):
                 else:
                     os.environ["ABLETON_MCP_BRIDGE_MAX_CLIENTS"] = previous
 
+    def test_stop_disconnects_an_idle_client(self):
+        class Surface:
+            def song(self):
+                return Song()
+
+        with tempfile.TemporaryDirectory(prefix="ab-stop-") as directory:
+            path = os.path.join(directory, "b.sock")
+            bridge = SocketBridge(Surface(), path)
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                bridge.start()
+                try:
+                    deadline = time.monotonic() + 2
+                    while not os.path.exists(path) and time.monotonic() < deadline:
+                        time.sleep(.005)
+                    client.settimeout(1)
+                    client.connect(path)
+                    client.sendall(encode_message({"id": "hello", "method": "get_bridge_protocol"}))
+                    with client.makefile("rb") as replies:
+                        self.assertEqual(json.loads(replies.readline())["result"]["version"], 2)
+                finally:
+                    bridge.stop()
+                self.assertEqual(client.recv(1), b"")
+
     def test_drain_budget_leaves_remaining_requests_queued(self):
         previous = os.environ.get("ABLETON_MCP_BRIDGE_DRAIN_BUDGET")
         os.environ["ABLETON_MCP_BRIDGE_DRAIN_BUDGET"] = "1"

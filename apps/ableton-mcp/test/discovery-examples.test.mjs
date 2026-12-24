@@ -9,12 +9,16 @@ import { discoverExamples } from "../src/discovery-examples.mjs";
 import { listedTools } from "./fixtures/list-tools.mjs";
 
 function service({ available = true, mismatched = false, serial = false,
-  prefixEmpty = false, arrangementOnly = false, sourcePath = null, sourceVersion = 7 } = {}) {
+  prefixEmpty = false, arrangementOnly = false, sourcePath = null, sourceVersion = 7, reads = [] } = {}) {
   const tracks = [...(prefixEmpty ? [{ id: "track-0", type: "midi" }, { id: "track-1", type: "audio" }] : []),
     { id: "track-2", type: "midi" }, { id: "track-3", type: "audio" }];
   let active = false;
-  return new ToolService({ catalog: { search: () => [{ id: "catalog:observed" }] },
+  return new ToolService({ catalog: { search: () => {
+    reads.push("search_presets");
+    return [{ id: "catalog:observed" }];
+  } },
     bridge: { async request(method, args) {
+      reads.push(method);
       if (serial) {
         if (active) throw new Error("connection refused: native bridge backlog full");
         active = true;
@@ -69,6 +73,33 @@ test("discovery finds populated Session clips after empty tracks and exposes a v
   assert.deepEqual(properties("get_audio_clip_state").trackId.examples, ["track-3"]);
   assert.deepEqual(properties("analyze_audio_clip").clipId.examples, ["track-3:clip-3"]);
   assert.deepEqual(properties("analyze_audio_file").sourcePath.examples, [sourcePath]);
+});
+
+test("exact-tool discovery reads only visible sources that can supply examples", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "ab-source-scope-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const sourcePath = join(directory, "source.wav");
+  await writeFile(sourcePath, "loaded source fixture");
+  const reads = [];
+  const s = service({ sourcePath, reads });
+  s.bridge.requestMany = requests => Promise.all(requests.map(({ method, params }) => s.bridge.request(method, params)));
+  const list = toolNames => listedTools(createRouter(s, { toolNames }));
+
+  const [analyzer] = await list(["analyze_audio_file"]);
+  assert.equal(analyzer.inputSchema.properties.sourcePath.examples, undefined);
+  await list(["get_live_state"]);
+  assert.deepEqual(reads, []);
+
+  const tools = await list(["list_tracks", "list_clips", "get_audio_clip_state"]);
+  assert.deepEqual(new Set(reads), new Set(["list_tracks", "list_clips"]));
+  assert.deepEqual(tools.find(tool => tool.name === "get_audio_clip_state").inputSchema.properties.clipId.examples,
+    ["track-3:clip-3"]);
+
+  reads.length = 0;
+  const expanded = await list(["list_tracks", "list_clips", "get_audio_clip_state", "analyze_audio_file"]);
+  assert.deepEqual(new Set(reads), new Set(["list_tracks", "list_clips", "get_audio_clip_state"]));
+  assert.deepEqual(expanded.find(tool => tool.name === "analyze_audio_file").inputSchema.properties.sourcePath.examples,
+    [sourcePath]);
 });
 
 test("discovery falls back to typed Arrangement clips", async () => {
