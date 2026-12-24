@@ -13,11 +13,19 @@ function validator(name, field, cache) {
   return cache.get(name);
 }
 
+function argumentErrorText(errors) {
+  return (errors ?? []).map((error) => {
+    const path = error.instancePath ? error.instancePath.replace(/^\//u, "").replaceAll("/", ".") : "";
+    const name = error.params?.additionalProperty || error.params?.missingProperty || path || "arguments";
+    return `${name}: ${error.message}`;
+  }).join("; ");
+}
+
 export function validateToolArguments(name, args) {
   const validate = validator(name, "inputSchema", validators);
   if (!validate) throw Object.assign(new Error("unknown tool"), { code: -32602 });
   if (!validate(args)) {
-    throw Object.assign(new Error(`invalid tool arguments: ${ajv.errorsText(validate.errors)}`), { code: -32602 });
+    throw Object.assign(new Error(`invalid tool arguments: ${argumentErrorText(validate.errors)}`), { code: -32602 });
   }
   return args;
 }

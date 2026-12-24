@@ -131,3 +131,7 @@ def set_start(song, params, version):
                 'observed': after, 'error': error if verified or error else 'entry marker or retained material readback differs; inspect before continuing'}
     except Exception as failure:
         return {**result, 'observationError': (str(failure) or failure.__class__.__name__)[:600]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_session_clip_entry_context" else set_start)(song, params, state_version)

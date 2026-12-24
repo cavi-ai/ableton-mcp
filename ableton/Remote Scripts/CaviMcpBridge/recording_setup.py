@@ -21,3 +21,7 @@ def source(song, params, version):
             'scriptDirectory': os.path.dirname(__file__), 'transport': _transport_context(song, version),
             'recording': {'arrangement': bool(song.record_mode), 'session': bool(song.session_record),
                           'countingIn': bool(getattr(song, 'is_counting_in', False))}}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)

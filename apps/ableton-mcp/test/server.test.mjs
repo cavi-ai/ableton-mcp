@@ -92,7 +92,9 @@ test("MCP rejects malformed tool arguments before service dispatch", async () =>
     { expectedStateVersion: 1, trackId: "track-0", armed: "yes" },
     { expectedStateVersion: 1, trackId: "track-0", armed: true, extra: true }]) {
     const reply = await route({ id: 1, method: "tools/call", params: { name: "arm_track", arguments: argumentsValue } });
-    assert.equal(reply.error?.code, -32602);
+    assert.equal(reply.error, undefined);
+    assert.equal(reply.result.isError, true);
+    assert.match(reply.result.content[0].text, /invalid tool arguments/);
   }
   assert.equal(dispatches, 0);
   const accepted = await route({ id: 2, method: "tools/call", params: {
@@ -102,14 +104,20 @@ test("MCP rejects malformed tool arguments before service dispatch", async () =>
   assert.equal(dispatches, 1);
 });
 
-test("MCP returns handler failures as tool results without hiding protocol validation errors", async () => {
+test("MCP returns handler failures and invalid arguments as tool results", async () => {
   const route = createRouter({ call: async () => { throw new Error("bridge unavailable"); } });
   const failed = await route({ id: 1, method: "tools/call", params: { name: "get_live_state", arguments: {} } });
   assert.equal(failed.error, undefined);
   assert.equal(failed.result.isError, true);
   assert.deepEqual(failed.result.content, [{ type: "text", text: "bridge unavailable" }]);
-  const invalid = await route({ id: 2, method: "tools/call", params: { name: "arm_track", arguments: {} } });
-  assert.equal(invalid.error.code, -32602);
+  const invalid = await route({ id: 2, method: "tools/call", params: { name: "list_clips", arguments: {} } });
+  assert.equal(invalid.error, undefined);
+  assert.equal(invalid.result.isError, true);
+  assert.match(invalid.result.content[0].text, /trackId/);
+  const extra = await route({ id: 3, method: "tools/call", params: { name: "get_live_state", arguments: { extra: true } } });
+  assert.equal(extra.error, undefined);
+  assert.equal(extra.result.isError, true);
+  assert.match(extra.result.content[0].text, /extra/);
 });
 
 test("MCP exposes and validates nested MIDI repeat counts", async () => {
@@ -124,7 +132,9 @@ test("MCP exposes and validates nested MIDI repeat counts", async () => {
   for (const repeats of [0, 17, 1.5, "2"]) {
     const reply = await route({ id: 3, method: "tools/call", params: { name: tool.name,
       arguments: { ...args, operation: { ...args.operation, repeats } } } });
-    assert.equal(reply.error?.code, -32602);
+    assert.equal(reply.error, undefined);
+    assert.equal(reply.result.isError, true);
+    assert.match(reply.result.content[0].text, /invalid tool arguments/);
   }
 });
 

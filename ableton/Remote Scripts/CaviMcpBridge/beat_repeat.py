@@ -88,3 +88,25 @@ def handle_set_beat_repeat_enabled(song, method, params, state_version, applicat
         observed["enabled"] = enabled
         observed["repeatParameterMatchesTarget"] = observed["controls"]["Repeat"]["displayValue"] == target
         return observed
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_beat_repeat_performance_context(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_beat_repeat_enabled(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_beat_repeat_grid(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_beat_repeat_interval(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "get_beat_repeat_performance_context": _dispatch_0,
+        "set_beat_repeat_enabled": _dispatch_1,
+        "set_beat_repeat_grid": _dispatch_2,
+        "set_beat_repeat_interval": _dispatch_3,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

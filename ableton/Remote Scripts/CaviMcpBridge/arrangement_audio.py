@@ -146,3 +146,7 @@ def create(song, params, version):
                 "error": error if verified or error else "audio import readback did not match"}
     except Exception as failure:
         return {**result, "observationError": (str(failure) or failure.__class__.__name__)[:600]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (target if request["method"] == "get_arrangement_audio_import_target" else create)(song, request.get("params", {}), state_version)

@@ -26,3 +26,7 @@ def handle_get_clip_parameter_envelope(song, method, params, state_version, appl
                 {"time": time, "value": float(envelope.value_at_time(time))} for time in sample_times
             ],
         }
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_clip_parameter_envelope(song, method, params, state_version, application, fingerprint)

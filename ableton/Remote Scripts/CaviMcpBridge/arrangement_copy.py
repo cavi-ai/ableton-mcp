@@ -169,3 +169,11 @@ def duplicate(song, params, version, same_track=False):
                 "error": error if verified or error else "copy content, interval or source readback did not match"}
     except Exception as failure:
         return {**result, "observationError": (str(failure) or failure.__class__.__name__)[:600]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    method, params = request["method"], request.get("params", {})
+    same_track = method in ("get_arrangement_duplicate_source", "duplicate_arrangement_clip")
+    if same_track:
+        params = {**params, "destinationTrackId": params.get("trackId")}
+    return (source if method.startswith("get_") else duplicate)(song, params, state_version, same_track=same_track)

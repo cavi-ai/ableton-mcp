@@ -98,7 +98,8 @@ export async function runCli(argv, dependencies = {}) {
   }
   if (parsed.command === "doctor") {
     const config = resolveRuntimeConfig(env, { platform, home });
-    const bridgeProbe = dependencies.bridgeProbe || (() => new UnixBridgeClient(config.socketPath).request("get_live_state", {}));
+    const probeClient = dependencies.bridgeProbe ? undefined : new UnixBridgeClient(config.socketPath);
+    const bridgeProbe = dependencies.bridgeProbe || (() => probeClient.request("get_live_state", {}));
     let bridgeState;
     let reason;
     let probeFailure;
@@ -113,6 +114,8 @@ export async function runCli(argv, dependencies = {}) {
     } catch (error) {
       reason = typeof error?.message === 'string' && error.message ? error.message : 'Live-state probe failed without an error message';
       probeFailure = error;
+    } finally {
+      probeClient?.close();
     }
     const probeElapsedMs = performance.now() - probeStarted;
     const protocol = bridgeState || probeFailure?.bridgeProgress?.protocolValidated ? 'compatible' :

@@ -245,3 +245,8 @@ def finish(song, params, version):
     result = {**read(song, params, version + 1), "handleReleased": True}
     del _fills[params["fillId"]]
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return {"get_beat_repeat_fill_source": source, "perform_beat_repeat_fill": start,
+            "get_beat_repeat_fill": read, "finish_beat_repeat_fill": finish}[method](song, params, state_version)

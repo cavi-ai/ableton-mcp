@@ -76,7 +76,7 @@ test("nullable groove contract is exposed by MCP and invalid types stop before L
   assert.equal(response.result.structuredContent.plan.method, "remove_clip_groove");
   const count = f.calls.length;
   const invalid = await route({id: 2, method: "tools/call", params: {name: "set_clip_timing", arguments: {...f.args, grooveId: 0}}});
-  assert.equal(invalid.error.code, -32602); assert.equal(f.calls.length, count);
+  assert.equal(invalid.error, undefined); assert.equal(invalid.result.isError, true); assert.match(invalid.result.content[0].text, /invalid tool arguments/); assert.equal(f.calls.length, count);
 });
 
 test("groove UI host rechecks between menu preparation and selection and cancels only before commit", async () => {

@@ -19,3 +19,7 @@ def read(song, state_version, application, fingerprint):
                                  "openDocument": callable(getattr(application, "open_document", None)),
                                  "saveDocument": callable(getattr(application, "save_document", None)),
                                  "saveDocumentAs": callable(getattr(application, "save_document_as", None))}}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return read(song, state_version, application, fingerprint)

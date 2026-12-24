@@ -46,7 +46,7 @@ test('deletion is destructive, read is inert and schema/profile boundaries rejec
  assert.equal(toolContracts.remove_midi_notes.annotations.destructiveHint,true);
  assert.equal(toolContracts.get_midi_note_removal_context.annotations.readOnlyHint,true);
  for(const noteIds of [[],[7,7],[true],[-1],[1.5],Array.from({length:4097},(_,i)=>i)]){
-  const r=await route({id:1,method:'tools/call',params:{name:'remove_midi_notes',arguments:{...f.args,noteIds}}});assert.equal(r.error?.code,-32602);
+  const r=await route({id:1,method:'tools/call',params:{name:'remove_midi_notes',arguments:{...f.args,noteIds}}});assert.equal(r.error,undefined);assert.equal(r.result.isError,true);assert.match(r.result.content[0].text,/invalid tool arguments/);
  }
  const core=createRouter(f.service,{toolProfile:'core'});
  assert.equal((await core({id:1,method:'tools/call',params:{name:'get_midi_note_removal_context',arguments:f.target}})).error.code,-32601);

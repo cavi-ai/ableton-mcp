@@ -75,5 +75,5 @@ test("MCP harmony option remains read-only and uses the same single native obser
   assert.deepEqual(response.result?.structuredContent?.harmony.intervals[0].candidates.map(c=>c.symbol),["C"]);
   assert.deepEqual(calls,[["analyze_arrangement_section",args]]);
   const bad=await route({id:2,method:"tools/call",params:{name:"analyze_arrangement_section",arguments:{...args,includeHarmony:"yes"}}});
-  assert.equal(bad.error?.code,-32602);
+  assert.equal(bad.error,undefined);assert.equal(bad.result.isError,true);assert.match(bad.result.content[0].text,/invalid tool arguments/);
 });

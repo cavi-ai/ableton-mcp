@@ -335,3 +335,7 @@ def complete(song, operation, version):
     else: result['readbackPending']=False
     operation['lastRead']=observed
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return plan_context(song, params, state_version)

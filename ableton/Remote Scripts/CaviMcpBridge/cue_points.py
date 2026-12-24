@@ -45,3 +45,22 @@ def handle_rename_arrangement_cue_point(song, method, params, state_version, app
             finally:
                 song.current_song_time = previous_time
         return _arrangement_cue_points(song, state_version + 1)
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_create_arrangement_cue_point(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_rename_arrangement_cue_point(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_list_arrangement_cue_points(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "create_arrangement_cue_point": _dispatch_0,
+        "delete_arrangement_cue_point": _dispatch_1,
+        "list_arrangement_cue_points": _dispatch_2,
+        "rename_arrangement_cue_point": _dispatch_1,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

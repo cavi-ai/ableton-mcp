@@ -123,3 +123,7 @@ def capture(song, params, version):
     except Exception as error:
         receipt['verificationError'] = str(error)
     return receipt
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song, state_version) if method == "get_midi_capture_context" else capture(song, params, state_version)

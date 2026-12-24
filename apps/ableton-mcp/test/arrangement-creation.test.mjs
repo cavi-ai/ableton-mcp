@@ -23,7 +23,7 @@ test('Arrangement creation binds notes, name and exact destination once and pres
 });
 test('Arrangement creation validates clip bounds, names and MIDI notes and remains outside core',async()=>{
  const f=fixture(),route=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
- for(const change of [{lengthBeats:0},{startBeats:-1},{name:''},{name:'line\nbreak'},{notes:[{pitch:128,start:0,duration:1,velocity:80}]}])assert.equal((await route({id:1,method:'tools/call',params:{name:'create_arrangement_midi_clip',arguments:{...args,...change}}})).error.code,-32602);
+ for(const change of [{lengthBeats:0},{startBeats:-1},{name:''},{name:'line\nbreak'},{notes:[{pitch:128,start:0,duration:1,velocity:80}]}]){const invalid=await route({id:1,method:'tools/call',params:{name:'create_arrangement_midi_clip',arguments:{...args,...change}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);}
  await assert.rejects(f.service.call('create_arrangement_midi_clip',{...args,notes:[{pitch:60,start:3,duration:2,velocity:80}]}));
  assert.equal((await core({id:2,method:'tools/call',params:{name:'create_arrangement_midi_clip',arguments:args}})).error.code,-32601);assert.equal(f.writes(),0);
 });

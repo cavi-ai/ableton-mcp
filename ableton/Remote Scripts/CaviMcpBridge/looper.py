@@ -34,3 +34,17 @@ def handle_set_looper_state(song, method, params, state_version, application=Non
         observed["targetState"] = target_state
         observed["stateParameterMatchesTarget"] = observed["controls"]["State"]["displayValue"] == target_state
         return observed
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_looper_performance_context(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_looper_state(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "get_looper_performance_context": _dispatch_0,
+        "set_looper_state": _dispatch_1,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

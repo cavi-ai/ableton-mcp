@@ -298,56 +298,56 @@ class SocketBridge:
                 _unlink_owned_socket(path, identity)
 
     def _read_client_counted(self, client):
-        try:
-            self._read_client(client)
-        finally:
-            with self._clients_lock:
-                self._clients -= 1
+        with client:
+            try:
+                self._read_client(client)
+            finally:
+                with self._clients_lock:
+                    self._clients -= 1
 
     def _read_client(self, client):
         buffer = b""
         session = ClientSession(client)
-        with client:
-            try:
-                while not self.stopped.is_set():
-                    chunk = client.recv(65536)
-                    if not chunk:
-                        return
-                    messages, buffer = decode_lines(buffer + chunk)
-                    replies = []
-                    # A request and cancellation received in one packet are
-                    # processed together before the main thread can claim it.
-                    with session.lock:
-                        for message in messages:
-                            if not isinstance(message, dict):
-                                raise ValueError("bridge frames must be objects")
-                            if "cancelRequestIds" in message:
-                                if isinstance(message["cancelRequestIds"], list):
-                                    session.cancel(message["cancelRequestIds"])
-                                continue
-                            if message.get("method") == "get_bridge_protocol":
-                                session.requires_deadline = True
-                                replies.append({"id": message.get("id"), "result": dict(BRIDGE_PROTOCOL)})
-                                continue
-                            try:
-                                record = QueuedRequest(session, message)
-                                try:
-                                    self.requests.put_nowait(record)
-                                except queue.Full:
-                                    record.finish()
-                                    replies.append({"id": message.get("id"), "error": {"code": "BRIDGE_BUSY",
-                                        "message": "bridge request queue is full", "outcome": "not_executed"}})
-                            except ValueError as error:
-                                replies.append({"id": message.get("id"), "error": {"code": "BRIDGE_PROTOCOL",
-                                    "message": str(error), "outcome": "not_executed"}})
-                    for reply in replies:
-                        session.send(reply)
-            except (OSError, ValueError, TypeError):
-                # A broken connection invalidates every unclaimed request.
-                pass
-            finally:
+        try:
+            while not self.stopped.is_set():
+                chunk = client.recv(65536)
+                if not chunk:
+                    return
+                messages, buffer = decode_lines(buffer + chunk)
+                replies = []
+                # A request and cancellation received in one packet are
+                # processed together before the main thread can claim it.
                 with session.lock:
-                    session.cancel(list(session.pending), "BRIDGE_DISCONNECTED")
+                    for message in messages:
+                        if not isinstance(message, dict):
+                            raise ValueError("bridge frames must be objects")
+                        if "cancelRequestIds" in message:
+                            if isinstance(message["cancelRequestIds"], list):
+                                session.cancel(message["cancelRequestIds"])
+                            continue
+                        if message.get("method") == "get_bridge_protocol":
+                            session.requires_deadline = True
+                            replies.append({"id": message.get("id"), "result": dict(BRIDGE_PROTOCOL)})
+                            continue
+                        try:
+                            record = QueuedRequest(session, message)
+                            try:
+                                self.requests.put_nowait(record)
+                            except queue.Full:
+                                record.finish()
+                                replies.append({"id": message.get("id"), "error": {"code": "BRIDGE_BUSY",
+                                    "message": "bridge request queue is full", "outcome": "not_executed"}})
+                        except ValueError as error:
+                            replies.append({"id": message.get("id"), "error": {"code": "BRIDGE_PROTOCOL",
+                                "message": str(error), "outcome": "not_executed"}})
+                for reply in replies:
+                    session.send(reply)
+        except (OSError, ValueError, TypeError):
+            # A broken connection invalidates every unclaimed request.
+            pass
+        finally:
+            with session.lock:
+                session.cancel(list(session.pending), "BRIDGE_DISCONNECTED")
 
     @staticmethod
     def _reply(client, response, record=None):

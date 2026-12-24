@@ -43,7 +43,7 @@ test('schemas reject incomplete, mixed or arbitrary preview arguments before nat
  const f=fixture(),route=createRouter(f.service);
  for(const args of [{...f.args,action:'load'},{...f.args,path:[]},{...f.args,trackId:'track-0'},
   {action:'stop',expectedStateVersion:4,root:'samples',path:['Kick.wav']},{action:'start',expectedStateVersion:4}]){
-  const r=await route({id:1,method:'tools/call',params:{name:'set_browser_preview',arguments:args}});assert.equal(r.error?.code,-32602);
+  const r=await route({id:1,method:'tools/call',params:{name:'set_browser_preview',arguments:args}});assert.equal(r.error,undefined);assert.equal(r.result.isError,true);assert.match(r.result.content[0].text,/invalid tool arguments/);
  }
  assert.equal(f.calls.length,0);
 });

@@ -14,5 +14,5 @@ test('Return routing is a read-only all-profile tool that forwards only the exac
  const response=await all({id:2,method:'tools/call',params:{name:'get_return_routing',arguments:{returnTrackId:'return-2'}}});
  assert.deepEqual(response.result.structuredContent,record);assert.deepEqual(calls,[{method:'get_return_routing',args:{returnTrackId:'return-2'}}]);
  assert.equal((await core({id:3,method:'tools/call',params:{name:'get_return_routing',arguments:{returnTrackId:'return-2'}}})).error.code,-32601);
- const invalid=await all({id:4,method:'tools/call',params:{name:'get_return_routing',arguments:{returnTrackId:'return-2',dryRun:false}}});assert.ok(invalid.error);assert.equal(calls.length,1);
+ const invalid=await all({id:4,method:'tools/call',params:{name:'get_return_routing',arguments:{returnTrackId:'return-2',dryRun:false}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);assert.equal(calls.length,1);
 });

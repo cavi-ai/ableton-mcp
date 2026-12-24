@@ -113,3 +113,11 @@ def inspect(song, token, version):
             'existingStructurePreserved': bool(existing), 'musicalUnchanged': _musical(song) == record['musical'],
             'recordingStopped': not (song.is_playing or song.record_mode or song.session_record),
             'limitation': 'Native track/device/clip object structure only; note, parameter, automation, controller and external-file contents are not compared.'}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    if method == "get_midi_import_target":
+        return source(song, params, state_version)
+    if method == "select_midi_import_target":
+        return select(song, params, state_version, application)
+    return inspect(song, params["identityToken"], state_version)

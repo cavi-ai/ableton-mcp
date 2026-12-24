@@ -60,3 +60,7 @@ def source(song, params, version):
                   layout=layout, audioClips=audio, otherTracksToken=_identities[index][1],
                   otherTracksDigest=hashlib.sha256(json.dumps(controls, sort_keys=True).encode()).hexdigest())
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)

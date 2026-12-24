@@ -40,5 +40,5 @@ test('entry inputs require native units and a finite point before the retained e
 test('entry edits are outside core and reject Arrangement clips and missing arguments',async()=>{
  const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
  assert.equal((await core({id:1,method:'tools/call',params:{name:'set_session_clip_entry',arguments:f.args}})).error.code,-32601);
- for(const patch of [{clipId:'track-0:arrangement-clip-0'},{unit:'samples'},{start:null}])assert.equal((await all({id:2,method:'tools/call',params:{name:'set_session_clip_entry',arguments:{...f.args,...patch}}})).error.code,-32602);
+ for(const patch of [{clipId:'track-0:arrangement-clip-0'},{unit:'samples'},{start:null}]){const invalid=await all({id:2,method:'tools/call',params:{name:'set_session_clip_entry',arguments:{...f.args,...patch}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);}
 });

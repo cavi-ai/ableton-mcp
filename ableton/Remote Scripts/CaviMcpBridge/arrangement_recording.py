@@ -267,3 +267,8 @@ def shutdown(song):
                 _stop(record, 'interrupted', 'Bridge shutdown')
             except Exception as error:
                 record.update(status='cleanup_failed', cleanupErrors=[str(error)])
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return {"get_arrangement_recording_source": source, "record_arrangement_take": start,
+            "get_arrangement_take": read, "finish_arrangement_take": finish}[method](song, params, state_version)

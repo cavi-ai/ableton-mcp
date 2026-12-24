@@ -28,3 +28,21 @@ def handle_duplicate_clip_loop(song, method, params, state_version, application=
             raise ValueError("clip looping must be enabled")
         slot.clip.duplicate_loop()
         return _clip_timing(song, track_id, clip_id, state_version + 1)
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_duplicate_clip_loop(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_clip_timing(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_clip_timing(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "duplicate_clip_loop": _dispatch_0,
+        "get_clip_timing": _dispatch_1,
+        "set_clip_timing": _dispatch_2,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

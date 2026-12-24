@@ -219,3 +219,17 @@ def duplicate(song, params, version):
     if "target" in params:
         result["target"] = params["target"]
     return result
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return duplicate(song, params, state_version)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "duplicate_clip": _dispatch_0,
+        "get_clip_duplication_source": _dispatch_1,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

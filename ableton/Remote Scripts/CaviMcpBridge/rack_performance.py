@@ -76,3 +76,7 @@ def context(song, params, state_version):
             'variations': {'count': int(rack.variation_count),
                            'selectedIndex': int(rack.selected_variation_index), 'contentsAvailable': False},
             'recording': _transport_recording_context(song, state_version)}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song, params, state_version)

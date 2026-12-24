@@ -228,3 +228,7 @@ def capture(song, params, version):
                 "error": error if verified or error else "Session scene capture readback did not match"}
     except Exception as failure:
         return {**result, "observationError": (str(failure) or failure.__class__.__name__)[:600]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if request["method"] == "get_session_scene_capture_context" else capture)(song, request.get("params", {}), state_version)

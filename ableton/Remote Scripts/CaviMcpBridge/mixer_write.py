@@ -42,3 +42,25 @@ def handle_create_return_track(song, method, params, state_version, application=
 def handle_get_device_sidechain_routing(song, method, params, state_version, application=None, fingerprint=None):
     if method == "get_device_sidechain_routing":
         return _device_sidechain_routing(song, params["trackId"], params["deviceId"], state_version)
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_create_return_track(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_device_sidechain_routing(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_return_routing(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_set_mixer(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "create_return_track": _dispatch_0,
+        "get_device_sidechain_routing": _dispatch_1,
+        "get_return_routing": _dispatch_2,
+        "get_set_mixer": _dispatch_3,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

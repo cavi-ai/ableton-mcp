@@ -112,3 +112,7 @@ def export(song, params, version):
     except Exception as error:
         result['verificationError'] = '%s; inspect the Looper and destination before retrying; partial material is retained' % error
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_looper_export_context" else export)(song, params, state_version)

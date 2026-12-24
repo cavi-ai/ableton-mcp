@@ -53,5 +53,5 @@ test("fill MCP schemas and annotations preserve the core tool catalog",async()=>
   assert.ok(!(await listedTools(core)).some(t=>t.name==="perform_beat_repeat_fill"));
   const count=f.calls.length;
   const invalid=await all({id:3,method:"tools/call",params:{name:"perform_beat_repeat_fill",arguments:{...f.args,durationSeconds:9}}});
-  assert.equal(invalid.error.code,-32602);assert.equal(f.calls.length,count);
+  assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);assert.equal(f.calls.length,count);
 });

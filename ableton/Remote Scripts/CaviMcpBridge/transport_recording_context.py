@@ -18,3 +18,7 @@ def read(song, state_version):
                              if bool(getattr(track, "has_midi_input", False))],
         },
     }
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return read(song, state_version)

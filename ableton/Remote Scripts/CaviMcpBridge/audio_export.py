@@ -57,3 +57,7 @@ def source(song, version):
                         [*[f'track-{i}' for i in range(len(song.tracks))],
                          *[f'return-{i}' for i in range(len(song.return_tracks))], 'master']],
             "arrangementOverride": bool(song.back_to_arranger)}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, state_version)

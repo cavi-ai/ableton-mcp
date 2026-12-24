@@ -73,5 +73,5 @@ test('overdub contracts are all-profile only with strict booleans and a read-onl
   assert.equal(all.find(t=>t.name==='get_session_midi_overdub_context').annotations.readOnlyHint,true);
   assert.ok(!(await listedTools(core)).some(t=>t.name==='set_session_midi_overdub'));
   const result=await router({id:3,method:'tools/call',params:{name:'set_session_midi_overdub',arguments:{...f.args,enabled:'true'}}});
-  assert.equal(result.error.code,-32602);assert.equal(f.writes.length,0);
+  assert.equal(result.error,undefined);assert.equal(result.result.isError,true);assert.match(result.result.content[0].text,/invalid tool arguments/);assert.equal(f.writes.length,0);
 });

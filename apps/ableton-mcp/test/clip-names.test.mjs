@@ -28,7 +28,8 @@ test('same-version manual rename or replacement rejects the old plan',async()=>{
 });
 test('Arrangement names stay outside core and require exact guarded arguments',async()=>{
  const f=fixture(),route=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
- for(const args of [{trackId:'track-0',name:'Verse'},{...f.args,name:''},{...f.args,name:'line\nbreak'},{...f.args,name:'x'.repeat(129)}])
-  assert.equal((await route({id:1,method:'tools/call',params:{name:'rename_arrangement_clip',arguments:args}})).error.code,-32602);
+ for(const args of [{trackId:'track-0',name:'Verse'},{...f.args,name:''},{...f.args,name:'line\nbreak'},{...f.args,name:'x'.repeat(129)}]) {
+  const invalid=await route({id:1,method:'tools/call',params:{name:'rename_arrangement_clip',arguments:args}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);
+ }
  assert.equal((await core({id:2,method:'tools/call',params:{name:'rename_arrangement_clip',arguments:f.args}})).error.code,-32601);assert.equal(f.writes(),0);
 });

@@ -160,3 +160,16 @@ def remove(song, params, version):
         result["otherClipsRetained"] = False
         result["observationError"] = (str(failure) or failure.__class__.__name__)[:600]
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    method, params = request["method"], request.get("params", {})
+    if method == "get_clip_removal_source":
+        return source(song, params, state_version)
+    if method == "delete_session_object":
+        target = params["target"]
+        if params.get("trackId", target.get("trackId")) != target.get("trackId") or params.get("clipId", target.get("targetId")) != target.get("targetId"):
+            raise ValueError("clip removal target changed")
+        params = {**params, "trackId": target.get("trackId"), "clipId": target.get("targetId")}
+    params = {**params, "location": "arrangement" if method == "delete_arrangement_clip" else "session"}
+    return remove(song, params, state_version)

@@ -58,3 +58,7 @@ def read(song, params, version):
             "scannedClips": scanned, "trackScope": "all" if params.get("trackIds") is None else "explicit",
             "musicalContext": _song_musical_context(song, version),
             "transport": _transport_recording_context(song, version)}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return read(song, params, state_version)

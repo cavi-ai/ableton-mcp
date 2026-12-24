@@ -70,7 +70,9 @@ test("scale names advertised by discovery resolve through the real service", asy
   const invalid = await route({ id: 2, method: "tools/call", params: {
     name: "get_live_scale_reference", arguments: { scaleName: "not-a-scale", rootNote: 0 }
   } });
-  assert.equal(invalid.error?.code, -32602);
+  assert.equal(invalid.error, undefined);
+  assert.equal(invalid.result.isError, true);
+  assert.match(invalid.result.content[0].text, /scaleName|invalid tool arguments/);
 });
 
 test("bundled reference results conform to their advertised output schemas", async () => {

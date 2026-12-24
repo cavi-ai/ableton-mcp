@@ -122,3 +122,9 @@ def select(song, params, version, application):
         raise RuntimeError('native preset device selection did not verify')
     return {'stateVersion': version + 1, 'source': source(song, params, version + 1),
             'selection': _selection_context(song, version + 1)}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    if request['method'] == 'get_device_preset_source':
+        return source(song, request.get('params', {}), state_version)
+    return select(song, request.get('params', {}), state_version, application)

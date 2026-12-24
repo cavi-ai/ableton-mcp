@@ -33,3 +33,7 @@ def read(song, state_version, application=None):
             "tracks": [_track_record(song, track, i) for i, track in enumerate(song.tracks)],
             "sceneCount": len(song.scenes), "selection": selection, "focus": focus,
             "scope": "Set metadata and displayed clip sampled in one Live callback; tonal evidence is limited to that clip."}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return read(song, state_version, application)

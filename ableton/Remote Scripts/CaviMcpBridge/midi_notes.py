@@ -458,3 +458,23 @@ def handle_replace_midi_notes(song, method, params, state_version, application=N
             "removedNoteIds": remove_note_ids, "addedNoteIds": added_note_ids,
             "notes": [_midi_note_record(note) for note in clip.get_all_notes_extended()],
         }
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_midi_clip_notes(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_midi_clip_notes_extended(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_replace_midi_notes(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "get_midi_clip_notes": _dispatch_0,
+        "get_midi_clip_notes_extended": _dispatch_1,
+        "set_midi_note_properties": _dispatch_1,
+        "transform_midi_notes": _dispatch_1,
+        "replace_midi_notes": _dispatch_2,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

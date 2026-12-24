@@ -117,3 +117,7 @@ def write(song, params, version):
             'selection': selection, 'selectionUnchanged': unchanged, 'writeCompleted': bool(completed),
             'inspectionRequired': not completed, **({'error': error} if error else {}),
             'limitation': 'Live may choose a nearby palette color; exactMatch compares requested and observed RGB. Track color inheritance may affect Rack-chain appearance. No clip recoloring, naming, musical edits or playback requested beyond the explicit objects. Partial color changes remain; no automatic rollback or replay.'}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (source if method == "get_live_object_colors" else write)(song, params, state_version)

@@ -265,3 +265,9 @@ def load(song, params, version):
     return {"stateVersion": version + 1, **target, "verified": True, "sample": sample,
             "playbackMode": after["playbackMode"], "context": after,
             "limitation": "Verified exposed sample path, frame bounds, rate and requested mode; file metadata is guarded, not decoded bytes or cache identity. Replacement can reset sample-derived settings. Hidden state, slices and automation are not backed up or restored; inspect and audition separately."}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handler = {"get_simpler_sample_state": source, "load_simpler_sample": load,
+               "set_simpler_sample_region": set_region, "set_simpler_manual_slices": set_manual_slices}[method]
+    return handler(song, params, state_version)

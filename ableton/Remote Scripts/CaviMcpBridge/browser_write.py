@@ -205,3 +205,31 @@ def handle_load_browser_item(song, method, params, state_version, application=No
                 "loadedItem": _browser_item_record(item), "deviceChainEffect": effect,
                 "clipEffect": clip_effect,
                 "targetInspectionError": target_inspection_error, "deviceChain": device_chain}
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_browser_items(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_list_browser_roots(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_load_browser_item(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_search_browser_items(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_4(song, request, method, params, state_version, application, fingerprint):
+    return handle_search_browser_roots(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "get_browser_items": _dispatch_0,
+        "get_factory_browser_items": _dispatch_0,
+        "list_browser_roots": _dispatch_1,
+        "load_browser_item": _dispatch_2,
+        "load_factory_browser_item": _dispatch_2,
+        "search_browser_items": _dispatch_3,
+        "search_browser_roots": _dispatch_4,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)

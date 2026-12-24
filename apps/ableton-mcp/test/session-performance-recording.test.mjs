@@ -51,5 +51,5 @@ test('Session capture tools are all-profile and validate cancellation before wri
   const core=createRouter(f.service,{toolProfile:'core'});
   assert.ok(!(await listedTools(core)).some(t=>t.name==='record_session_arrangement'));
   const response=await router({id:3,method:'tools/call',params:{name:'finish_session_arrangement_recording',arguments:{recordingId:'retained',cancel:'true',expectedStateVersion:4}}});
-  assert.equal(response.error.code,-32602);
+  assert.equal(response.error,undefined);assert.equal(response.result.isError,true);assert.match(response.result.content[0].text,/invalid tool arguments/);
 });

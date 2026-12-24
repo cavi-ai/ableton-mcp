@@ -205,3 +205,41 @@ def handle_duplicate_session_object(song, method, params, state_version, applica
 def handle_delete_session_object(song, method, params, state_version, application=None, fingerprint=None):
     if method == "delete_session_object":
         raise ValueError("unsupported deletion targetType")
+
+# Bridge dispatch for this domain.
+def _dispatch_0(song, request, method, params, state_version, application, fingerprint):
+    return handle_create_scene(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_1(song, request, method, params, state_version, application, fingerprint):
+    return handle_create_track(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_2(song, request, method, params, state_version, application, fingerprint):
+    return handle_get_scene_launch_context(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_3(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_scene_launch_quantization(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_4(song, request, method, params, state_version, application, fingerprint):
+    return handle_set_scene_musical_context(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_5(song, request, method, params, state_version, application, fingerprint):
+    return handle_rename_session_object(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_6(song, request, method, params, state_version, application, fingerprint):
+    return handle_duplicate_session_object(song, method, params, state_version, application, fingerprint)
+
+def _dispatch_7(song, request, method, params, state_version, application, fingerprint):
+    return handle_delete_session_object(song, method, params, state_version, application, fingerprint)
+
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    handlers = {
+        "create_scene": _dispatch_0,
+        "create_track": _dispatch_1,
+        "get_scene_launch_context": _dispatch_2,
+        "set_scene_launch_quantization": _dispatch_3,
+        "set_scene_musical_context": _dispatch_4,
+        "rename_session_object": _dispatch_5,
+        "duplicate_session_object": _dispatch_6,
+        "delete_session_object": _dispatch_7,
+    }
+    return handlers[method](song, request, method, params, state_version, application, fingerprint)
