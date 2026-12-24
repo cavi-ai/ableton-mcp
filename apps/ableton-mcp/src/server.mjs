@@ -93,12 +93,12 @@ export function sessionSurface({ toolProfile, toolSlices, toolNames } = {}) {
   if (toolNames !== undefined) {
     const names = normalizeToolNames(toolNames);
     const selected = new Set(names);
-    return { kind: "tools", toolNames: names, prompts: [], resourceUris: [], examples: false,
+    return { kind: "tools", toolNames: names, prompts: [], resourceUris: [], examples: true,
       tools: Object.keys(toolContracts).filter((name) => selected.has(name)).map((name) => advertiseTool(name, true)) };
   }
   if (toolSlices !== undefined) {
     const slices = normalizeSlices(toolSlices);
-    return { kind: "slices", slices, tools: slicedTools(slices), prompts: [], resourceUris: resourceUrisForSlices(slices), examples: false };
+    return { kind: "slices", slices, tools: slicedTools(slices), prompts: [], resourceUris: resourceUrisForSlices(slices), examples: true };
   }
   const profile = toolProfile ?? "all";
   return { kind: "profile", profile, tools: listedTools(profile), prompts: [], resourceUris, examples: true };

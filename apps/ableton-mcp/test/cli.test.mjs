@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseCli, runCli } from "../src/cli.mjs";
-import { isMainModule } from "../src/paths.mjs";
+import { isMainModule, PACKAGE_VERSION } from "../src/paths.mjs";
 import { ToolService } from "../src/tool-service.mjs";
 
 test("CLI validation preserves real guarded confirmation execution", async () => {
@@ -178,6 +178,14 @@ test("doctor exposes a stale bundled Remote Script beside a current User Library
       ]);
       assert.equal(result.bridge.scriptDirectory, bundledCopy);
     }
+    const capabilities = JSON.parse(await readFile(fileURLToPath(new URL("../../../ableton/Remote Scripts/CaviMcpBridge/capabilities.json", import.meta.url)), "utf8"));
+    const stale = await runCli(["doctor", "--json"], {
+      home, applicationsRoot, sourceRoot, platform: "darwin",
+      bridgeProbe: async () => ({ bridgeVersion: PACKAGE_VERSION, capabilities, scriptDirectory: bundledCopy }), stdout: () => {}
+    });
+    assert.equal(stale.ok, false);
+    assert.match(stale.bridge.reason, /Remote Script files differ from package/);
+    assert.equal(stale.bridge.scriptDirectory, bundledCopy);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 

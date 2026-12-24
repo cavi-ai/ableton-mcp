@@ -53,21 +53,9 @@ export class UnixBridgeClient {
         clearTimeout(timer);
         signal?.removeEventListener("abort", abort);
         for (const id of pending.keys()) connection.waiters.delete(id);
-        if (!connection.calls.size && this.connection === connection) {
-          this.connection = null;
-          const { socket } = connection;
-          if (callback === resolve) {
-            // Let the peer release its client slot before returning the last successful reply.
-            const closeTimer = setTimeout(() => socket.destroy(), Math.max(1, remainingMs()));
-            socket.once("close", () => {
-              clearTimeout(closeTimer);
-              resolve(value);
-            });
-            socket.end();
-            return;
-          }
-          socket.destroySoon();
-        }
+        if (callback !== resolve && !connection.calls.size && this.connection === connection)
+          this.#drop(connection, "BRIDGE_TRANSPORT",
+            value instanceof Error ? value.message : "bridge connection closed before all replies");
         callback(value);
       };
       const fail = (code, message, outcome = transmitted ? "unknown" : "not_executed") => {

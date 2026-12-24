@@ -8,6 +8,8 @@ import { withRequestSignal } from "../src/request-context.mjs";
 const scriptDirectory = "/Applications/Ableton Live 12 Suite.app/Contents/App-Resources/MIDI Remote Scripts/CaviMcpBridge";
 
 test("Set file tools require exact identity guards and declare disk-impact annotations", () => {
+  assert.equal(toolContracts.open_live_set.inputSchema.type, "object");
+  assert.equal(toolContracts.open_live_set.inputSchema.anyOf, undefined);
   assert.deepEqual(validateToolArguments("open_live_set", { path: "/tmp/Song.als",
     expectedStateVersion: 4, expectedSetFingerprint: "set:old" }), { path: "/tmp/Song.als",
     expectedStateVersion: 4, expectedSetFingerprint: "set:old" });

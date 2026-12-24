@@ -120,6 +120,11 @@ export async function runCli(argv, dependencies = {}) {
     const probeElapsedMs = performance.now() - probeStarted;
     const protocol = bridgeState || probeFailure?.bridgeProgress?.protocolValidated ? 'compatible' :
       probeFailure?.code === 'BRIDGE_UPGRADE_REQUIRED' ? 'incompatible' : 'unconfirmed';
+    const copies = await remoteScriptCopies({ sourceRoot, platform, home,
+      applicationsRoot: dependencies.applicationsRoot || "/Applications" });
+    const loadedCopy = copies.find((copy) => copy.path === bridgeState?.scriptDirectory);
+    if (!reason && loadedCopy && !loadedCopy.matchesPackagedFiles)
+      reason = `Remote Script files differ from package: ${loadedCopy.differingFiles.join(", ")}`;
     const result = {
       ok: Boolean(bridgeState) && !reason,
       serverIdentity: runtimeIdentity(),
@@ -138,8 +143,7 @@ export async function runCli(argv, dependencies = {}) {
       },
       catalog: { configured: Boolean(config.catalogPath), path: config.catalogPath || null },
       remoteScriptRoots: defaultRemoteScriptRoots({ platform, home }),
-      remoteScriptCopies: await remoteScriptCopies({ sourceRoot, platform, home,
-        applicationsRoot: dependencies.applicationsRoot || "/Applications" })
+      remoteScriptCopies: copies
     };
     print(result, parsed.json, stdout);
     return result;

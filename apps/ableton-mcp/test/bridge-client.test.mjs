@@ -144,15 +144,36 @@ test("batch reads share one connection and preserve order across fragmented reve
   assert.equal(new Set(received.map(request => request.id)).size, 4);
 });
 
-test("a completed read releases the bridge slot for another client", async t => {
+test("later requests reuse the same bridge connection after the protocol handshake", async t => {
+  const { client, connections } = await listener(t, (socket, request) => {
+    socket.write(encodeBridgeMessage({ id: request.id, result: { method: request.method } }));
+  });
+  assert.deepEqual(await client.request("get_live_state"), { method: "get_live_state" });
+  assert.deepEqual(await client.request("list_tracks"), { method: "list_tracks" });
+  assert.equal(connections(), 1);
+});
+
+test("close releases the bridge slot for another client", async t => {
   const { client, path } = await listener(t, (socket, request) => {
     socket.write(encodeBridgeMessage({ id: request.id, result: { method: request.method } }));
   }, { maxClients: 1 });
   const other = new UnixBridgeClient(path);
   t.after(() => other.close());
   assert.deepEqual(await client.request("get_live_state"), { method: "get_live_state" });
-  assert.deepEqual(await other.request("list_tracks"), { method: "list_tracks" });
-  assert.deepEqual(await client.request("get_live_state"), { method: "get_live_state" });
+  client.close();
+  const started = Date.now();
+  let lastError;
+  while (Date.now() - started < 1000) {
+    try {
+      assert.deepEqual(await other.request("list_tracks"), { method: "list_tracks" });
+      lastError = undefined;
+      break;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
+  if (lastError) throw lastError;
 });
 
 test("the response uses the time remaining after the handshake", async t => {
