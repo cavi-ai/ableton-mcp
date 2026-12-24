@@ -1,22 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
-- `serve` keeps one Unix bridge connection open until the process closes, observe and exact-tool `tools/list` attach discovery examples, `open_live_set` advertises a portable object schema, and `doctor` fails when the loaded Remote Script copy differs from the packaged files.
-- Invalid `tools/call` arguments return `isError` text that names the parameter.
-- `import_midi_file` writes a local file's notes into an empty Session slot through the bridge by default, with no Live window; `route: "nativeDialog"` keeps Live's picker. Files with non-note events, several note tracks or channels, overlapping notes or SMPTE time are refused before any write.
-- The native MIDI import picker is cancelled after any failure before Open, including a lost picker reply or a file outside the visible columns, and `pickerCancelled` reports the result.
-- `save_live_set` refuses a Set outside a Project folder at planning and cancels Live's outside-Project and older-version save prompts in the background, reporting `savePrompt` and `saveAsRequired`; `get_live_dialog_state` and `cancel_live_export_dialog` identify and cancel those prompts.
-- Save As, audio export and the native MIDI picker never bring Live forward or switch desktops: with no Live window on the visible desktop they open nothing and report why. Save As reaches a sibling folder shown in an earlier column.
-- Add `raise_live`, which brings the running Live app to the front and switches to its desktop Space. Save As types a folder that no visible column reaches into Go to Folder while Live is frontmost, and otherwise refuses without sending a key.
-- Serve MCP stdio through `@cavi-ai/mcp-core`, installed from its Forgejo repository's `main`; requires Node.js 26 or newer. Request IDs must be strings or integers.
-- Breaking: remove the production coordinator tools, the `producer` tool profile, workflow prompts, the `prompts` and `prompt` CLI commands and `ABLETON_MCP_PRODUCER_CONFIG`; every profile and slice serves functional tools only and `prompts/list` is empty.
-- `serve` advertises the `observe` slice unless `ABLETON_MCP_TOOLS` (exact functional tools), `ABLETON_MCP_TOOL_SLICES` or `ABLETON_MCP_TOOL_PROFILE` selects a session. `ableton-mcp slices` lists the catalog.
-- Add `get_live_dialog_state` and `cancel_live_export_dialog`, which report Live's blocking native dialogs and cancel a leftover Export Audio/Video dialog or its Save panel when that window is already on screen; audio export opens Export Audio/Video from the File menu and presses Export and Save through accessibility without raising Live, closes its own Save panel and Export dialog when Save is disabled, saves into the folder the Save panel shows and moves the verified file to the requested path, reports the route in `exportPress` and `retrySafe`, and returns `blockingDialogs` when blocked.
-- Save As opens, binds, and commits its panel without raising Live, and closes a panel it opened but could not bind or complete.
-- Native commands leave Live where it is. A window that is not already on screen is not raised, and a control without an accessibility action sends no key.
-- Add `answer_live_recovery_prompt`, which answers Live's startup crash-recovery prompt without the bridge, and return a valid receipt from an executed `open_live_set` launch.
-- Publish `@cavi-ai/ableton-mcp` to npm from each GitHub release with trusted publishing and provenance.
+### Upgrade and session changes
+
+- Requires Node.js 26 or newer. MCP stdio uses `@cavi-ai/mcp-core`, pinned to a GitHub commit in the published package. Request IDs must be strings or integers.
+- Removed production coordinator tools, the `producer` profile, workflow prompts, the `prompts` and `prompt` CLI commands, and `ABLETON_MCP_PRODUCER_CONFIG`.
+- `serve` defaults to the read-only `observe` slice. Select editing tools with `ABLETON_MCP_TOOL_SLICES`, `ABLETON_MCP_TOOLS`, or a tool profile. `ableton-mcp slices` lists the slices.
+- Update the npm package, reinstall CaviMcpBridge, restart Live, run `ableton-mcp doctor --json`, and reconnect your MCP client.
+
+### Live workflows
+
+- Save As, audio export, and the native MIDI picker work with a Live window on the current desktop without raising Live. `raise_live` explicitly brings Live forward and switches to its desktop. Save As can use Go to Folder for a folder outside the visible columns when Live is frontmost.
+- `get_live_dialog_state` reports blocking dialogs. `cancel_live_export_dialog` cancels a leftover export or save dialog, and `answer_live_recovery_prompt` handles Live's startup recovery prompt before the bridge loads.
+- Verified audio export moves the resulting file to the requested path and reports blocking dialogs or safe retry information. Ordinary saves outside a Project folder report when Save As is required. Outside-Project and older-version save prompts are cancelled in the background.
+- `import_midi_file` imports notes into an empty Session slot through the bridge. Use `route: "nativeDialog"` for Live's MIDI picker. The bridge route checks for non-note events, multiple note tracks or channels, overlapping notes, and SMPTE time before making changes.
+
+### Reliability
+
+- The Unix bridge limits client connections and frame sizes and bounds the work per Live update. Overlapping requests share a connection, which releases its slot once the requests finish. Unloading the Remote Script disconnects accepted clients.
+- `tools/list` paginates and adds examples from reads permitted in the selected session. Invalid tool arguments return an MCP tool error with the offending parameter, and `open_live_set` advertises an object input schema.
+- `doctor` compares the loaded Remote Script to the packaged files, including custom and symlinked installs.
+- Omnisphere catalog inventory decodes XML entities once, preserving escaped names.
 
 ## 0.4.0
 

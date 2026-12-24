@@ -15,6 +15,18 @@ from protocol import encode_message
 from test_dispatch import Song
 
 
+def connect_when_listening(client, path):
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            client.connect(path)
+            return
+        except (FileNotFoundError, ConnectionRefusedError):
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.005)
+
+
 class SocketListenerTests(unittest.TestCase):
     def test_context_reads_connect_during_a_brief_listener_delay(self):
         original_socket = socket.socket
@@ -100,10 +112,9 @@ class SocketListenerTests(unittest.TestCase):
             bridge = SocketBridge(Surface(), path)
             try:
                 bridge.start()
-                deadline = time.monotonic() + 2
-                while not os.path.exists(path) and time.monotonic() < deadline:
-                    time.sleep(.005)
-                self.assertTrue(os.path.exists(path))
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                    client.settimeout(1)
+                    connect_when_listening(client, path)
                 self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
             finally:
                 bridge.stop()
@@ -185,23 +196,18 @@ class SocketListenerTests(unittest.TestCase):
             second = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
                 bridge.start()
-                deadline = time.monotonic() + 2
-                while not os.path.exists(path) and time.monotonic() < deadline:
-                    time.sleep(.005)
                 first.settimeout(1)
-                first.connect(path)
+                connect_when_listening(first, path)
                 first.sendall(encode_message({"id": "hello", "method": "get_bridge_protocol"}))
                 data = b""
                 while b"\n" not in data:
                     data += first.recv(65536)
                 second.settimeout(1)
                 second.connect(path)
-                second.sendall(encode_message({"id": "hello2", "method": "get_bridge_protocol"}))
-                closed = False
                 try:
-                    chunk = second.recv(65536)
-                    closed = chunk == b""
-                except (socket.timeout, ConnectionResetError, BrokenPipeError):
+                    second.sendall(encode_message({"id": "hello2", "method": "get_bridge_protocol"}))
+                    closed = second.recv(65536) == b""
+                except (ConnectionResetError, BrokenPipeError):
                     closed = True
                 self.assertTrue(closed)
             finally:
@@ -225,11 +231,8 @@ class SocketListenerTests(unittest.TestCase):
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
                 bridge.start()
                 try:
-                    deadline = time.monotonic() + 2
-                    while not os.path.exists(path) and time.monotonic() < deadline:
-                        time.sleep(.005)
                     client.settimeout(1)
-                    client.connect(path)
+                    connect_when_listening(client, path)
                     client.sendall(encode_message({"id": "hello", "method": "get_bridge_protocol"}))
                     with client.makefile("rb") as replies:
                         self.assertEqual(json.loads(replies.readline())["result"]["version"], 2)
@@ -254,20 +257,17 @@ class SocketListenerTests(unittest.TestCase):
             clients = []
             try:
                 bridge.start()
-                deadline = time.monotonic() + 2
-                while not os.path.exists(path) and time.monotonic() < deadline:
-                    time.sleep(.005)
                 for index in range(2):
                     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    clients.append(client)
                     client.settimeout(1)
-                    client.connect(path)
+                    connect_when_listening(client, path)
                     client.sendall(encode_message({"id": "hello", "method": "get_bridge_protocol"}))
                     data = b""
                     while b"\n" not in data:
                         data += client.recv(65536)
                     client.sendall(encode_message({"id": index, "method": "get_live_state", "params": {},
                                                   "deadlineUnixMs": time.time() * 1000 + 5000}))
-                    clients.append(client)
                 deadline = time.monotonic() + 2
                 while bridge.requests.qsize() < 2 and time.monotonic() < deadline:
                     time.sleep(.005)

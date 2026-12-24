@@ -22,7 +22,7 @@ Notes, clips, instruments and mix controls stay editable in Live.
 
 ## Install
 
-Requirements: macOS, Ableton Live 12 (tested with 12.4.6), Node.js 26 or newer, and `ffmpeg` for the audio analysis tools.
+Use macOS, Ableton Live 12, and Node.js 26 or newer. Audio analysis also requires `ffmpeg` and `ffprobe`.
 
 ```bash
 npm install -g @cavi-ai/ableton-mcp
@@ -35,7 +35,7 @@ In Live's preferences, select **CaviMcpBridge** as a Control Surface. Then check
 ableton-mcp doctor --json
 ```
 
-To update, run the same `npm install -g` command, then `ableton-mcp install`, and restart Live so the bridge matches the server.
+To update, run the same `npm install -g` command, then `ableton-mcp install`. Restart Live, run `ableton-mcp doctor --json`, and reconnect your MCP client so it discovers the new tools.
 
 To run from a source checkout instead, clone the repository, run `npm ci`, and use `npm run cli --` in place of `ableton-mcp`.
 
@@ -56,7 +56,7 @@ Register the stdio server with your MCP client:
 
 If your client does not inherit your shell's `PATH`, use the absolute path printed by `which ableton-mcp`. Open a Set in Live, then ask your assistant to inspect it and help with your next idea.
 
-With no selector set, `serve` advertises the `observe` slice. Set `ABLETON_MCP_TOOLS` to the exact tools a job needs, `ABLETON_MCP_TOOL_SLICES` for a slice union, or `ABLETON_MCP_TOOL_PROFILE=all` for the full catalog. `ableton-mcp slices --json` lists the slices. See [Sliced agent sessions](docs/ableton-mcp/source/pages/guides/session-slices.md).
+With no selector set, `serve` advertises the read-only `observe` slice. To create and audition a MIDI sketch, add `"env": { "ABLETON_MCP_TOOL_SLICES": "observe,session,voicing,transport" }` to the server entry and reconnect your MCP client. Set `ABLETON_MCP_TOOLS` for exact tool names or `ABLETON_MCP_TOOL_PROFILE=all` for the full catalog. Set one selector per session. [Sliced agent sessions](docs/ableton-mcp/source/pages/guides/session-slices.md)
 
 ## Keep making music together
 

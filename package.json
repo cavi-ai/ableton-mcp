@@ -1,6 +1,6 @@
 {
   "name": "@cavi-ai/ableton-mcp",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Local-first Ableton Live MCP server, CLI, and Remote Script bridge",
   "keywords": [
     "ableton",
@@ -16,6 +16,10 @@
   ],
   "license": "MIT",
   "author": "CAVI AI",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cavi-ai/ableton-mcp.git"
+  },
   "homepage": "https://cavi-ai.xyz/products/ableton-mcp/",
   "bugs": {
     "url": "https://cavi-ai.xyz/about/",

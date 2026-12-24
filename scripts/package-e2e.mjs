@@ -58,6 +58,8 @@ const bin = path.join(consumer, "node_modules/.bin/ableton-mcp");
 const installed = path.join(consumer, "node_modules/@cavi-ai/ableton-mcp");
 const installedManifest = JSON.parse(readFileSync(path.join(installed, "package.json"), "utf8"));
 const packageVersion = installedManifest.version;
+assert.equal(installedManifest.repository?.url, "git+https://github.com/cavi-ai/ableton-mcp.git",
+  "the installed package must name the GitHub repository that publishes it");
 assert.equal(installedManifest.dependencies["@cavi-ai/mcp-core"], coreSpec,
   "the installed package must pin the core commit from the source lockfile");
 const consumerLock = JSON.parse(readFileSync(path.join(consumer, "package-lock.json"), "utf8"));
