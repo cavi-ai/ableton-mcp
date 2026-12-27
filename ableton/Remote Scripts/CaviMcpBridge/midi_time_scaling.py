@@ -2,10 +2,10 @@
 import math
 try:
     from .midi_note_removal import context
-    from .bridge import _midi_clip, _undo_step
+    from .live_helpers import _midi_clip, _undo_step
 except ImportError:
     from midi_note_removal import context
-    from bridge import _midi_clip, _undo_step
+    from live_helpers import _midi_clip, _undo_step
 
 
 def _number(value):
@@ -96,3 +96,8 @@ def apply(song, params, version):
         error = f'{error}; readback: {failure}' if error else f'readback: {failure}'
     return {'stateVersion': version + 1, 'trackId': params['trackId'], 'clipId': params['clipId'],
             'nativeReturned': returned, 'timeScalingVerified': verified, 'error': error, 'observed': observed}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return apply(song, params, state_version)
+

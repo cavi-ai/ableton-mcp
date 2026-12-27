@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture(){
  const context={stateVersion:4,trackId:'track-0',identityToken:'native-owner',readyToChange:true,reasons:[],
@@ -38,7 +39,7 @@ test('arming refuses ineligible and outdated contexts and nonboolean values befo
 test('track arm readiness is discoverable in all while arming remains in core',async()=>{
  const service=fixture().service;
  const all=createRouter(service,{toolProfile:'all'}),core=createRouter(service,{toolProfile:'core'});
- const names=async r=>(await r({id:1,method:'tools/list'})).result.tools.map(t=>t.name);
+ const names=async r=>(await listedTools(r)).map(t=>t.name);
  assert.ok((await names(all)).includes('get_track_arm_context'));
  assert.ok(!(await names(core)).includes('get_track_arm_context'));
  assert.ok((await names(core)).includes('arm_track'));

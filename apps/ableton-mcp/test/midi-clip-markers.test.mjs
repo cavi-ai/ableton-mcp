@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture(){
  const target={trackId:'track-0',clipId:'track-0:clip-0'},before={stateVersion:4,...target,identityToken:'native',markersSupported:true,
@@ -40,13 +41,7 @@ test('nonlooped marker plans refuse before a native write',async()=>{
 });
 test('marker writer is all-profile and refuses wrong units at the MCP boundary',async()=>{
  const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
- const tools=await all({id:1,method:'tools/list'}),tool=tools.result.tools.find(t=>t.name==='set_midi_clip_markers');assert.ok(tool);assert.equal(tool.annotations.readOnlyHint,false);
+ const tools=await listedTools(all),tool=tools.find(t=>t.name==='set_midi_clip_markers');assert.ok(tool);assert.equal(tool.annotations.readOnlyHint,false);
  assert.equal((await core({id:2,method:'tools/call',params:{name:'set_midi_clip_markers',arguments:f.args}})).error.code,-32601);
- assert.equal((await all({id:3,method:'tools/call',params:{name:'set_midi_clip_markers',arguments:{...f.args,startSeconds:2}}})).error.code,-32602);
-});
-test('phrase workflow retrieval makes no Live call and refuses unsupported modes',async()=>{
- const f=fixture(),result=await f.service.call('get_producer_workflow',{workflow:'set-midi-phrase-bounds',arguments:{request:'Try a shorter ending'}});
- assert.ok(result.messages.length);
- await assert.rejects(f.service.call('get_producer_workflow',{workflow:'set-midi-phrase-bounds',arguments:{request:'Try a shorter ending',mode:'replace'}}),/mode/);
- assert.equal(f.calls.length,0);
+ const invalid=await all({id:3,method:'tools/call',params:{name:'set_midi_clip_markers',arguments:{...f.args,startSeconds:2}}});assert.equal(invalid.error,undefined);assert.equal(invalid.result.isError,true);assert.match(invalid.result.content[0].text,/invalid tool arguments/);
 });

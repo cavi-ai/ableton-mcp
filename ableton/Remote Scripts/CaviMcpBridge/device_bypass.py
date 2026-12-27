@@ -1,10 +1,10 @@
 """Read and change one device's local power without taking over automation."""
 try:
     from . import parameter_automation as automation
-    from .bridge import _device_record, _set_fingerprint, _undo_step
+    from .live_helpers import _device_record, _set_fingerprint, _undo_step
 except ImportError:
     import parameter_automation as automation
-    from bridge import _device_record, _set_fingerprint, _undo_step
+    from live_helpers import _device_record, _set_fingerprint, _undo_step
 
 
 def _flag(obj, name):
@@ -90,3 +90,11 @@ def apply(song, params, version):
                 'error': error if verified or error else 'device activation readback did not match the plan'}
     except Exception as failure:
         return {**result, 'observationError': (str(failure) or failure.__class__.__name__)[:600]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    if method != "set_device_active":
+        result = context(song, params, state_version)
+        if method == "get_device_activation_edit_context": _safe(result)
+        return result
+    return apply(song, params, state_version)

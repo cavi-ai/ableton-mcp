@@ -2,9 +2,9 @@
 import uuid
 
 try:
-    from .bridge import _clip_slot, _set_fingerprint
+    from .live_helpers import _clip_slot, _set_fingerprint
 except ImportError:
-    from bridge import _clip_slot, _set_fingerprint
+    from live_helpers import _clip_slot, _set_fingerprint
 
 _song = None
 _identities = {}
@@ -55,3 +55,7 @@ def source(song, params, version):
     return {'stateVersion': version, 'setFingerprint': _set_fingerprint(song),
             'trackId': params['trackId'], 'clipId': params['clipId'],
             'identityToken': cached[1], 'launchMode': mode}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)

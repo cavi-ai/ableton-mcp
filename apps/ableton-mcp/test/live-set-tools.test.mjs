@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ToolService } from "../src/tool-service.mjs";
-import { validateToolArguments } from "../src/tool-validation.mjs";
+import { validateToolArguments, validateToolResult } from "../src/tool-validation.mjs";
 import { toolContracts } from "../src/tool-contracts.mjs";
 import { withRequestSignal } from "../src/request-context.mjs";
 
 const scriptDirectory = "/Applications/Ableton Live 12 Suite.app/Contents/App-Resources/MIDI Remote Scripts/CaviMcpBridge";
 
 test("Set file tools require exact identity guards and declare disk-impact annotations", () => {
+  assert.equal(toolContracts.open_live_set.inputSchema.type, "object");
+  assert.equal(toolContracts.open_live_set.inputSchema.anyOf, undefined);
   assert.deepEqual(validateToolArguments("open_live_set", { path: "/tmp/Song.als",
     expectedStateVersion: 4, expectedSetFingerprint: "set:old" }), { path: "/tmp/Song.als",
     expectedStateVersion: 4, expectedSetFingerprint: "set:old" });
@@ -64,7 +66,7 @@ test("save_live_set confirms the named current Set and proves an on-disk write",
   let mtimeMs = 100;
   let saves = 0;
   const host = { appPathFor: () => "/Applications/Ableton Live 12 Suite.app",
-    fileInfo: async () => ({ path: "/tmp/Song.als", size: 1000, mtimeMs }),
+    fileInfo: async () => ({ path: "/tmp/Song.als", size: 1000, mtimeMs }), projectFor: async () => ({ path: "/tmp" }),
     save: async () => { saves++; mtimeMs = 200; } };
   const service = new ToolService({ bridge: { request: async () => live }, liveSetHost: host });
   const args = { expectedStateVersion: 4, expectedSetFingerprint: "current" };
@@ -82,7 +84,7 @@ test("save_live_set confirms the named current Set and proves an on-disk write",
 test("save_live_set reports a pending dialog instead of claiming an unchanged file was saved", async () => {
   const live = { stateVersion: 4, setFingerprint: "current", filePath: "/tmp/Song.als", scriptDirectory };
   const host = { appPathFor: () => "/Applications/Ableton Live 12 Suite.app",
-    fileInfo: async () => ({ path: "/tmp/Song.als", size: 1000, mtimeMs: 100 }),
+    fileInfo: async () => ({ path: "/tmp/Song.als", size: 1000, mtimeMs: 100 }), projectFor: async () => ({ path: "/tmp" }),
     save: async () => {} };
   const service = new ToolService({ bridge: { request: async () => live }, liveSetHost: host,
     liveSetSaveTimeoutMs: 0 });
@@ -98,7 +100,7 @@ test("save_live_set accepts native menu clean evidence only for an unchanged bri
   for (const change of [null,"path","fingerprint","version","unavailable","error","dirty-before","dirty-after"]) {
     const live={stateVersion:4,setFingerprint:"current",filePath:"/tmp/Song.als",scriptDirectory};
     let reads=0,observations=0;
-    const host={appPathFor:()=>"/Live.app",fileInfo:async()=>({path:"/tmp/Song.als",size:1000,mtimeMs:100}),save:async()=>{},
+    const host={appPathFor:()=>"/Live.app",fileInfo:async()=>({path:"/tmp/Song.als",size:1000,mtimeMs:100}),projectFor:async()=>({path:"/tmp"}),save:async()=>{},
       observeSaveState:async()=>{
         observations++;
         if(change==="error")throw Error("Accessibility unavailable");
@@ -117,6 +119,24 @@ test("save_live_set accepts native menu clean evidence only for an unchanged bri
     assert.equal(result.pendingUserAction,change!==null,change);
     if(change==="dirty-before")assert.equal(observations,0);
     if(change===null)assert.deepEqual(result.verification,{basis:"native-save-menu",fileWriteObserved:false});
+  }
+});
+
+test("save_live_set reports a Set Live holds without changes as saved when Live disables Save Live Set", async () => {
+  for (const menu of ["clean", "dirty", "other"]) {
+    const live = { stateVersion: 4, setFingerprint: "current", filePath: "/tmp/Song.als", scriptDirectory };
+    const host = { appPathFor: () => "/Live.app", fileInfo: async () => ({ path: "/tmp/Song.als", size: 1000, mtimeMs: 100 }),
+      projectFor: async () => ({ path: "/tmp" }),
+      save: async () => { throw Error("Save Live Set is missing or disabled; Live disables it for a Set without changes or behind a dialog (get_live_dialog_state)"); },
+      observeSaveState: async () => ({ status: menu === "dirty" ? "dirty" : "clean", path: menu === "other" ? "/tmp/Other.als" : "/tmp/Song.als" }) };
+    const service = new ToolService({ bridge: { request: async () => ({ ...live }) }, liveSetHost: host, liveSetSaveTimeoutMs: 0 });
+    const args = { expectedStateVersion: 4, expectedSetFingerprint: "current" }, plan = await service.call("save_live_set", args);
+    const execute = { ...args, dryRun: false, confirmationToken: plan.confirmation.token, planHash: plan.confirmation.planHash };
+    if (menu !== "clean") { await assert.rejects(service.call("save_live_set", execute), /Save Live Set is missing or disabled/, menu); continue; }
+    const result = validateToolResult("save_live_set", await service.call("save_live_set", execute), execute);
+    assert.equal(result.saved, true);
+    assert.equal(result.pendingUserAction, false);
+    assert.deepEqual(result.verification, { basis: "native-save-menu", fileWriteObserved: false });
   }
 });
 
@@ -155,6 +175,14 @@ test("launch mode plans without a bridge and confirms exact app/file identity be
   assert.deepEqual(calls, [["/Applications/Ableton Live 12 Suite.app", args.path]]);
   await assert.rejects(service.call("open_live_set", { ...args, dryRun: false,
     confirmationToken: plan.confirmation.token, planHash: plan.confirmation.planHash }));
+});
+
+test("an executed launch returns a receipt that satisfies the open_live_set result contract", async () => {
+  const { service } = launchFixture();
+  const args = { mode: "launch", path: "/tmp/Launch.als" }, plan = await service.call("open_live_set", args);
+  const execute = { ...args, dryRun: false, confirmationToken: plan.confirmation.token, planHash: plan.confirmation.planHash };
+  const result = validateToolResult("open_live_set", await service.call("open_live_set", execute), execute);
+  assert.equal(result.opened, true);assert.equal(result.operationOutcome.status, "applied");
 });
 
 test("launch mode refuses running Live and stale app, file or source path without starting another instance", async () => {

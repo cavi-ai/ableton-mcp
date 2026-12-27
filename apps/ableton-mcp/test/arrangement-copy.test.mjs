@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {validateToolArguments} from '../src/tool-validation.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackId:'track-0',clipId:'track-0:arrangement-clip-1',destinationTrackId:'track-1',startBeats:16,name:'Piano layer',expectedStateVersion:4};
 function fixture(){
@@ -31,7 +32,7 @@ test('Arrangement copy requires valid explicit name and finite destination',asyn
 });
 test('Arrangement copying stays outside core discovery',async()=>{
  const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'});
- assert.ok((await all({id:1,method:'tools/list'})).result.tools.some(t=>t.name==='copy_arrangement_clip_to_track'));
+ assert.ok((await listedTools(all)).some(t=>t.name==='copy_arrangement_clip_to_track'));
  assert.equal((await core({id:2,method:'tools/call',params:{name:'copy_arrangement_clip_to_track',arguments:args}})).error.code,-32601);
 });
 

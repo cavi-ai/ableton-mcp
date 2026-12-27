@@ -4,9 +4,9 @@ import re
 import uuid
 
 try:
-    from .bridge import _set_fingerprint, _parameter_automation_state, _track_type, _undo_step
+    from .live_helpers import _set_fingerprint, _parameter_automation_state, _track_type, _undo_step
 except ImportError:
-    from bridge import _set_fingerprint, _parameter_automation_state, _track_type, _undo_step
+    from live_helpers import _set_fingerprint, _parameter_automation_state, _track_type, _undo_step
 
 _identity = None
 SIDES = {'A': 0, 'none': 1, 'B': 2}
@@ -190,3 +190,7 @@ def complete(song, operation, version):
 
 def apply(song, params, version):
     return complete(song, begin(song, params, version), version + 1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_crossfader_context" else apply)(song, params, state_version)

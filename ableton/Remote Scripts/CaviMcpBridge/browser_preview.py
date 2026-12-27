@@ -1,9 +1,9 @@
 """Explicit global browser preview requests, with no inferred audio outcome."""
 import uuid
 try:
-    from .bridge import _browser_item, _browser_item_record, _set_fingerprint
+    from .live_helpers import _browser_item, _browser_item_record, _set_fingerprint
 except ImportError:
-    from bridge import _browser_item, _browser_item_record, _set_fingerprint
+    from live_helpers import _browser_item, _browser_item_record, _set_fingerprint
 
 _contexts = {}
 _song = None
@@ -79,3 +79,9 @@ def apply(song, application, params, version):
             'error': error, 'globalPreviewAffected': True, 'contextPreserved': stable,
             'previewStateObserved': False, 'previewVerified': False, 'audibleOutputVerified': False,
             'observed': observed}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    if method == "get_browser_preview_context":
+        return context(song, application, params, state_version)
+    return apply(song, application, params, state_version)

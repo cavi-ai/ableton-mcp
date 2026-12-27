@@ -4,11 +4,9 @@ import json
 import os
 import uuid
 try:
-    from .bridge import (_track, _track_freeze_state, _track_state_snapshot, _clip_timing,
-                         _audio_clip_state, _midi_note_record, _set_fingerprint)
+    from .live_helpers import _track, _track_freeze_state, _track_state_snapshot, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint
 except ImportError:
-    from bridge import (_track, _track_freeze_state, _track_state_snapshot, _clip_timing,
-                        _audio_clip_state, _midi_note_record, _set_fingerprint)
+    from live_helpers import _track, _track_freeze_state, _track_state_snapshot, _clip_timing, _audio_clip_state, _midi_note_record, _set_fingerprint
 
 _identities = {}
 _song = None
@@ -85,3 +83,7 @@ def source(song, params, version):
                           'session': bool(song.session_record), 'countingIn': bool(getattr(song, 'is_counting_in', False)),
                           'armed': bool(track.arm), 'pending': pending},
             'contentSha256': hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)

@@ -5,11 +5,11 @@ import uuid
 try:
     from . import track_mixer,track_arming,sidechain_routing,crossfader
     from .clip_mute import _flag
-    from .bridge import _set_mixer,_master_output_routing,_routing_option,_undo_step
+    from .live_helpers import _master_output_routing, _routing_option, _undo_step, _set_mixer
 except ImportError:
     import track_mixer,track_arming,sidechain_routing,crossfader
     from clip_mute import _flag
-    from bridge import _set_mixer,_master_output_routing,_routing_option,_undo_step
+    from live_helpers import _master_output_routing, _routing_option, _undo_step, _set_mixer
 
 CONTROLS = {'volume':'volume','pan':'panning','cueVolume':'cue_volume','crossfader':'crossfader'}
 _identity = None
@@ -180,3 +180,7 @@ def complete(song, operation, version):
 
 
 def apply(song, params, version):return complete(song,begin(song,params,version),version+1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_master_mixer_edit_context" else apply)(song, params, state_version)

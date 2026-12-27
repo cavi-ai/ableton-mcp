@@ -1,9 +1,11 @@
 """Read rack controls and resolve mappings by native parameter identity."""
 
 try:
-    from .bridge import _device, _device_owner, _device_record, _parameter_record, _transport_recording_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _device, _device_owner, _device_record, _parameter_record
 except ImportError:
-    from bridge import _device, _device_owner, _device_record, _parameter_record, _transport_recording_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _device, _device_owner, _device_record, _parameter_record
 
 
 def context(song, params, state_version):
@@ -74,3 +76,7 @@ def context(song, params, state_version):
             'variations': {'count': int(rack.variation_count),
                            'selectedIndex': int(rack.selected_variation_index), 'contentsAvailable': False},
             'recording': _transport_recording_context(song, state_version)}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song, params, state_version)

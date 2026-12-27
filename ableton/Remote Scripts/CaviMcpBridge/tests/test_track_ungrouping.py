@@ -27,8 +27,9 @@ class UngroupingTests(unittest.TestCase):
         for track in self.song.tracks:
             if track.is_grouped and track.group_track == self.group:
                 track.is_grouped, track.group_track = parent is not None, parent
-                if track.current_output_routing == 'Group':
-                    track.current_output_routing = 'Group' if parent is not None else 'Main'
+                if track.current_output_routing == self.group.name:
+                    track.current_output_routing = parent.name if parent is not None else 'Main'
+                    track.available_output_routing_types = ['Main', parent.name] if parent is not None else ['Main']
                     track.current_output_sub_routing = ''
         self.song.tracks.remove(self.group)
 
@@ -214,8 +215,10 @@ class UngroupingTests(unittest.TestCase):
             if nested:
                 inner = copy.deepcopy(self.group)
                 inner.name, inner.is_grouped, inner.group_track = 'Inner', True, self.group
+                inner.current_output_routing, inner.available_output_routing_types = self.group.name, ['Main', self.group.name]
                 for child in self.song.tracks[1:3]:
                     child.group_track = inner
+                    child.current_output_routing, child.available_output_routing_types = inner.name, ['Main', inner.name]
                 self.song.tracks.insert(1, inner)
             source = self.source()
             self.remove_group()

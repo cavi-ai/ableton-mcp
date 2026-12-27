@@ -6,14 +6,19 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { discoverExamples } from "../src/discovery-examples.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function service({ available = true, mismatched = false, serial = false,
-  prefixEmpty = false, arrangementOnly = false, sourcePath = null, sourceVersion = 7 } = {}) {
+  prefixEmpty = false, arrangementOnly = false, sourcePath = null, sourceVersion = 7, reads = [] } = {}) {
   const tracks = [...(prefixEmpty ? [{ id: "track-0", type: "midi" }, { id: "track-1", type: "audio" }] : []),
     { id: "track-2", type: "midi" }, { id: "track-3", type: "audio" }];
   let active = false;
-  return new ToolService({ catalog: { search: () => [{ id: "catalog:observed" }] },
+  return new ToolService({ catalog: { search: () => {
+    reads.push("search_presets");
+    return [{ id: "catalog:observed" }];
+  } },
     bridge: { async request(method, args) {
+      reads.push(method);
       if (serial) {
         if (active) throw new Error("connection refused: native bridge backlog full");
         active = true;
@@ -41,7 +46,7 @@ function service({ available = true, mismatched = false, serial = false,
 }
 
 test("discovery supplies observed, paired target examples without changing defaults", async () => {
-  const tools = (await createRouter(service())({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service())));
   const properties = name => tools.find(tool => tool.name === name).inputSchema.properties;
   assert.deepEqual(properties("get_track_mixer").trackId.examples, ["track-2"]);
   assert.deepEqual(properties("get_preset").presetId.examples, ["catalog:observed"]);
@@ -60,7 +65,7 @@ test("discovery finds populated Session clips after empty tracks and exposes a v
   t.after(() => rm(directory, { recursive: true, force: true }));
   const sourcePath = join(directory, "source.wav");
   await writeFile(sourcePath, "loaded source fixture");
-  const tools = (await createRouter(service({ prefixEmpty: true, sourcePath }))({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service({ prefixEmpty: true, sourcePath }))));
   const properties = name => tools.find(tool => tool.name === name).inputSchema.properties;
   assert.deepEqual(properties("get_midi_clip_notes_extended").trackId.examples, ["track-2"]);
   assert.deepEqual(properties("get_midi_clip_notes_extended").clipId.examples, ["track-2:clip-3"]);
@@ -68,6 +73,33 @@ test("discovery finds populated Session clips after empty tracks and exposes a v
   assert.deepEqual(properties("get_audio_clip_state").trackId.examples, ["track-3"]);
   assert.deepEqual(properties("analyze_audio_clip").clipId.examples, ["track-3:clip-3"]);
   assert.deepEqual(properties("analyze_audio_file").sourcePath.examples, [sourcePath]);
+});
+
+test("exact-tool discovery reads only visible sources that can supply examples", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "ab-source-scope-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const sourcePath = join(directory, "source.wav");
+  await writeFile(sourcePath, "loaded source fixture");
+  const reads = [];
+  const s = service({ sourcePath, reads });
+  s.bridge.requestMany = requests => Promise.all(requests.map(({ method, params }) => s.bridge.request(method, params)));
+  const list = toolNames => listedTools(createRouter(s, { toolNames }));
+
+  const [analyzer] = await list(["analyze_audio_file"]);
+  assert.equal(analyzer.inputSchema.properties.sourcePath.examples, undefined);
+  await list(["get_live_state"]);
+  assert.deepEqual(reads, []);
+
+  const tools = await list(["list_tracks", "list_clips", "get_audio_clip_state"]);
+  assert.deepEqual(new Set(reads), new Set(["list_tracks", "list_clips"]));
+  assert.deepEqual(tools.find(tool => tool.name === "get_audio_clip_state").inputSchema.properties.clipId.examples,
+    ["track-3:clip-3"]);
+
+  reads.length = 0;
+  const expanded = await list(["list_tracks", "list_clips", "get_audio_clip_state", "analyze_audio_file"]);
+  assert.deepEqual(new Set(reads), new Set(["list_tracks", "list_clips", "get_audio_clip_state"]));
+  assert.deepEqual(expanded.find(tool => tool.name === "analyze_audio_file").inputSchema.properties.sourcePath.examples,
+    [sourcePath]);
 });
 
 test("discovery falls back to typed Arrangement clips", async () => {
@@ -107,7 +139,7 @@ test("a failed batch falls back to independent reads without losing valid clip e
 });
 
 test("unavailable Live does not block discovery or invent target examples", async () => {
-  const tools = (await createRouter(service({ available: false }))({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service({ available: false }))));
   assert.ok(tools.length > 0);
   const properties = tools.find(tool => tool.name === "get_track_mixer").inputSchema.properties;
   assert.equal(properties.trackId.examples, undefined);
@@ -116,13 +148,13 @@ test("unavailable Live does not block discovery or invent target examples", asyn
 });
 
 test("discovery rejects a device readback from a different owner", async () => {
-  const tools = (await createRouter(service({ mismatched: true }))({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service({ mismatched: true }))));
   assert.equal(tools.find(tool => tool.name === "list_device_parameters").inputSchema.properties.deviceId.examples,
     undefined);
 });
 
 test("discovery respects a bridge that accepts one connection at a time", async () => {
-  const tools = (await createRouter(service({ serial: true }))({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service({ serial: true }))));
   const properties = name => tools.find(tool => tool.name === name).inputSchema.properties;
   assert.deepEqual(properties("list_device_parameters").deviceId.examples, ["track-2:device-1"]);
   assert.deepEqual(properties("get_browser_items").root.examples, ["instruments"]);
@@ -130,12 +162,14 @@ test("discovery respects a bridge that accepts one connection at a time", async 
 });
 
 test("invalid browser roots are rejected before service dispatch", async () => {
-  const tools = (await createRouter(service())({ id: 1, method: "tools/list" })).result.tools;
+  const tools = (await listedTools(createRouter(service())));
   const root = tools.find(tool => tool.name === "get_browser_items").inputSchema.properties.root;
   assert.ok(root.enum.includes("instruments"));
   const route = createRouter(service());
   const invalid = await route({ id: 2, method: "tools/call", params: {
     name: "get_browser_items", arguments: { root: "not-a-root" }
   } });
-  assert.equal(invalid.error?.code, -32602);
+  assert.equal(invalid.error, undefined);
+  assert.equal(invalid.result.isError, true);
+  assert.match(invalid.result.content[0].text, /root|invalid tool arguments/);
 });

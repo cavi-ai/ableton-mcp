@@ -7,10 +7,7 @@ import { SnapshotLibrary } from "./snapshot-library.mjs";
 import { join } from "node:path";
 import { BrowserMetadataLibrary } from "./browser-metadata-library.mjs";
 import { MacLiveSetHost } from "./live-set-host.mjs";
-import { ProducerArtifacts } from "./producer-artifacts.mjs";
-import { ProducerService } from "./producer-service.mjs";
-import { createProducerRuntime, parseProducerConfig } from "./producer-runtime.mjs";
-import { homedir } from "node:os";
+import { bridgeLaunchLimits } from "./runtime-limits.mjs";
 
 const emptyCatalog = {
   configured: false,
@@ -26,17 +23,18 @@ const emptyCatalog = {
 };
 
 export function createConfiguredService(environment = process.env, { persistentConfirmations = false } = {}) {
-  const producerConfig = parseProducerConfig(environment);
-  const { catalogPath, socketPath, confirmationDirectory, snapshotDirectory, browserMetadataPath, spliceRoots, liveAppPath } = resolveRuntimeConfig(environment);
+  const { catalogPath, socketPath, confirmationDirectory, snapshotDirectory, browserMetadataPath, spliceRoots,
+    liveAppPath, confirmationMismatch, maxFrameBytes } = resolveRuntimeConfig(environment);
+  const bridgeLimits = bridgeLaunchLimits(environment, maxFrameBytes);
   const catalog = catalogPath ? Catalog.open(catalogPath) : emptyCatalog;
-  const bridge = new UnixBridgeClient(socketPath);
+  const bridge = new UnixBridgeClient(socketPath, { maxBytes: maxFrameBytes });
   const confirmations = persistentConfirmations
-    ? new FileConfirmationStore({ directory: confirmationDirectory })
+    ? new FileConfirmationStore({ directory: confirmationDirectory, mismatchPolicy: confirmationMismatch })
     : undefined;
   let browserLibrary;
   const browserMetadata = () => (browserLibrary ??= new BrowserMetadataLibrary({ path: browserMetadataPath }));
   const service = new ToolService({ bridge, catalog, confirmations, spliceRoots, generationQueuePath: catalogPath,
-      liveSetHost: new MacLiveSetHost({ appPath: liveAppPath, bridgeSocketPath: socketPath }),
+      liveSetHost: new MacLiveSetHost({ appPath: liveAppPath, bridgeSocketPath: socketPath, bridgeLimits }),
       snapshotLibrary: new SnapshotLibrary({ directory: snapshotDirectory }),
       groupSystemLibrary: new SnapshotLibrary({ directory: join(snapshotDirectory, "group-systems"),
         formats: ["cavi-group-system-v1"] }),
@@ -45,13 +43,7 @@ export function createConfiguredService(environment = process.env, { persistentC
       midiFeelLibrary: new SnapshotLibrary({ directory: join(snapshotDirectory, "midi-feel"),
         formats: ["cavi-midi-feel-v1"] }), browserMetadata });
   return {
-    service: createConfiguredProducerService(service, environment, producerConfig),
-    close: () => { browserLibrary?.close(); catalog.close(); }
+    service,
+    close: () => { bridge.close(); browserLibrary?.close(); catalog.close(); }
   };
-}
-
-export function createConfiguredProducerService(service, environment = process.env, config = parseProducerConfig(environment)) {
-  return new ProducerService({ service, config,
-    runtimeFactory: runtime => createProducerRuntime(runtime, { environment }),
-    artifacts: new ProducerArtifacts(environment.ABLETON_MCP_PRODUCER_DIR || join(homedir(), ".cavi", "ableton-mcp", "producer")) });
 }

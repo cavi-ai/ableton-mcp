@@ -2,10 +2,10 @@
 import copy
 try:
     from . import track_arming
-    from .bridge import _track, _track_routing, _routing_option, _undo_step
+    from .live_helpers import _track, _track_routing, _routing_option, _undo_step
 except ImportError:
     import track_arming
-    from bridge import _track, _track_routing, _routing_option, _undo_step
+    from live_helpers import _track, _track_routing, _routing_option, _undo_step
 
 
 FIELDS = {
@@ -185,3 +185,7 @@ def complete(song, operation, version):
 
 def apply(song, params, version):
     return complete(song,begin(song,params,version),version+1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_track_routing_edit_context" else apply)(song, params, state_version)

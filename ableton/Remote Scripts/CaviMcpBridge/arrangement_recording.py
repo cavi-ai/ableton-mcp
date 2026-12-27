@@ -5,11 +5,13 @@ import time
 import uuid
 
 try:
-    from .bridge import (_track, _track_routing, _track_midi_routing, _arrangement_clip_record,
-                         _set_fingerprint, _transport_context, _transport_recording_context)
+    from .transport_context import read as _transport_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _track, _track_routing, _track_midi_routing, _arrangement_clip_record, _set_fingerprint
 except ImportError:
-    from bridge import (_track, _track_routing, _track_midi_routing, _arrangement_clip_record,
-                        _set_fingerprint, _transport_context, _transport_recording_context)
+    from transport_context import read as _transport_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _track, _track_routing, _track_midi_routing, _arrangement_clip_record, _set_fingerprint
 
 _takes = {}
 _identity = (None, None)
@@ -265,3 +267,8 @@ def shutdown(song):
                 _stop(record, 'interrupted', 'Bridge shutdown')
             except Exception as error:
                 record.update(status='cleanup_failed', cleanupErrors=[str(error)])
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return {"get_arrangement_recording_source": source, "record_arrangement_take": start,
+            "get_arrangement_take": read, "finish_arrangement_take": finish}[method](song, params, state_version)

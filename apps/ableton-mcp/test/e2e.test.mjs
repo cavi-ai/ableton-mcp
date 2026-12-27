@@ -12,8 +12,9 @@ test("MCP router executes a confirmed mutation through the Unix bridge once", as
   const dir = await mkdtemp(join(tmpdir(), "ableton-mcp-"));
   const socketPath = join(dir, "bridge.sock");
   const server = await startMockBridge(socketPath);
-  t.after(() => new Promise((resolve) => server.close(resolve)));
   const bridge = new UnixBridgeClient(socketPath);
+  t.after(() => bridge.close());
+  t.after(() => new Promise((resolve) => server.close(resolve)));
   const catalog = { search: () => [] };
   const route = createRouter(new ToolService({ bridge, catalog }));
   const args = { trackId: "t1", deviceId: "d1", expectedStateVersion: 4, changes: [{ id: "cutoff", value: 0.75 }] };

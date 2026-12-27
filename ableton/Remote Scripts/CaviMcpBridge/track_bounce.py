@@ -5,10 +5,10 @@ import math
 import uuid
 try:
     from . import track_freeze
-    from .bridge import _track, _track_record, _track_state_snapshot, _track_routing
+    from .live_helpers import _track, _track_record, _track_state_snapshot, _track_routing
 except ImportError:
     import track_freeze
-    from bridge import _track, _track_record, _track_state_snapshot, _track_routing
+    from live_helpers import _track, _track_record, _track_state_snapshot, _track_routing
 
 _song = None
 _identities = {}
@@ -60,3 +60,7 @@ def source(song, params, version):
                   layout=layout, audioClips=audio, otherTracksToken=_identities[index][1],
                   otherTracksDigest=hashlib.sha256(json.dumps(controls, sort_keys=True).encode()).hexdigest())
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return source(song, params, state_version)

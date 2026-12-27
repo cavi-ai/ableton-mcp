@@ -1,6 +1,6 @@
 # Export a native audio mix
 
-Retrieve `export-audio-mix` through `get_producer_workflow` in the `all` profile, or open its MCP prompt. `export_audio_mix` controls English Live on macOS through the native Export Audio/Video dialog. It exports Main as a new stereo WAV and requires macOS Accessibility and Automation access for the tool host.
+`export_audio_mix` in the `all` profile controls English Live on macOS through the native Export Audio/Video dialog. It exports Main as a new stereo WAV and requires macOS Accessibility and Automation access for the tool host.
 
 ## Prepare the range and destination
 
@@ -22,7 +22,23 @@ The mix context includes A/B crossfader membership for ordinary tracks, Groups a
 
 It also binds [Stereo and Split Stereo panning](stereo-panning.md): native mode, all three pan parameter identities, values, bounds, availability and automation status for ordinary tracks, Groups, Returns and Main. It does not bind automation envelopes or device stereo processing.
 
-Known failures before Save attempt cleanup only of unchanged owned dialogs. User edits or unavailable ownership evidence preserve the dialog and report uncertainty. A Save attempt with an unknown outcome is never replayed or cancelled automatically.
+Known failures before Save attempt cleanup only of unchanged owned dialogs, including a Save panel that opens after the Export press stopped waiting for it. User edits or unavailable ownership evidence preserve the dialog and report uncertainty. A Save attempt with an unknown outcome is never replayed or cancelled automatically.
+
+The export leaves Live where it is. It proceeds only when a Live window is already on screen, and it does not activate Live, press the Dock, or send a key. If that window is not on screen, no dialog is opened or pressed, Live is not moved and no desktop is switched; the reply reports `retrySafe: true` and `pendingUserAction: false`. A Save button that is disabled is not pressed: the export closes its own Save panel and Export Audio/Video dialog.
+
+The File menu item, Export button, render coordinates, Save panel folder and filename, and Save button use accessibility actions. A control with no accessibility action fails before any input. The Save panel is found in Live's window list or, when that list omits it, as Live's focused window. `exportPress` reports `path` (`accessibility`), `steps` with the route of each step, `keys`, `activations`, `focus` (`before`, `activations`, `returned`, `returnedTo`) and, in `observed`, per-step evidence such as `savePanelSource` (`windows` or `focusedWindow`) and, after a timed-out wait, `afterWait` with the observed dialogs.
+
+`retrySafe: true` means Save was never pressed, every owned dialog closed, `get_live_dialog_state` shows no dialog and the destination is still absent. Nothing was rendered, so the caller may plan the export again with a fresh `expectedStateVersion`. Any other failure reports `retrySafe: false`.
+
+## Recover from a leftover dialog
+
+An export refuses to start while Live shows any dialog, modal window or sheet. The reply then carries `blockingDialogs`: for each blocker its `identity`, `title`, `subrole`, `modal`, `sheet`, `sheetCount`, `buttons`, `texts`, `windowId` and, for a sheet, `parentTitle`. A failed export whose own cleanup was not verified reports the same fields.
+
+1. Call `get_live_dialog_state`. It reads Live's blocking native windows in the background, needs no bridge and presses nothing. `identity` is `exportAudioVideo` for the Export Audio/Video dialog, `exportSavePanel` for its "Save Audio File As:" panel, `saveOutsideProject` or `saveOlderVersion` for Live's prompts after Save Live Set, and `unknown` for anything else.
+2. When every blocker has a known identity, plan `cancel_live_export_dialog` with no arguments, review the listed windows, and execute the unchanged plan with its token and hash. It presses Cancel once on each window, save prompts first and then the Save panel, and reports `closed` plus the remaining `dialogs`. Live hides Export Audio/Video while its Save panel is open and shows it again after that panel closes; that dialog is cancelled too. A save prompt has no title or window id; its accessibility element binds it, and it is cancelled in the background with the Set left unsaved. No dialog needs to come from the current server process.
+3. When any blocker is `unknown`, such as a save-changes sheet or a plug-in window, `cancel_live_export_dialog` refuses with `NATIVE_DIALOG_REFUSED` and every blocker's identity. It never answers a save-changes dialog; resolve that dialog in Live, then read the state again.
+
+A changed window, sheet or identity between plan and execution invalidates the plan before Cancel is pressed. Cancel closes the dialog without rendering; plan a new export afterwards with a fresh `expectedStateVersion`.
 
 ## Verify the deliverable
 

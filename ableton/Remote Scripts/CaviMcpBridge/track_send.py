@@ -4,10 +4,10 @@ import re
 import uuid
 
 try:
-    from .bridge import _track, _set_fingerprint, _parameter_automation_state, _undo_step
+    from .live_helpers import _track, _set_fingerprint, _parameter_automation_state, _undo_step
     from .track_volume import _decibels, _target, volume_record
 except ImportError:
-    from bridge import _track, _set_fingerprint, _parameter_automation_state, _undo_step
+    from live_helpers import _track, _set_fingerprint, _parameter_automation_state, _undo_step
     from track_volume import _decibels, _target, volume_record
 
 _song = None
@@ -107,3 +107,7 @@ def apply(song, params, version):
     return {"stateVersion": version + 1, "trackId": params["trackId"], "sendId": params["sendId"],
             "returnTrackId": params["returnTrackId"], "changed": changed,
             "send": send_record(parameter), "verified": True}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (source if method == "get_track_send_edit_context" else apply)(song, params, state_version)

@@ -3,11 +3,11 @@ import re
 import uuid
 
 try:
-    from .bridge import (_device_owner, _device, _track, _clip_slot, _clip_reference,
-                         _selection_context, _set_fingerprint)
+    from .selection_context import read as _selection_context
+    from .live_helpers import _device_owner, _device, _track, _clip_slot, _clip_reference, _set_fingerprint
 except ImportError:
-    from bridge import (_device_owner, _device, _track, _clip_slot, _clip_reference,
-                        _selection_context, _set_fingerprint)
+    from selection_context import read as _selection_context
+    from live_helpers import _device_owner, _device, _track, _clip_slot, _clip_reference, _set_fingerprint
 
 _targets = {}
 _views = ('Session', 'Arranger', 'Detail', 'Detail/Clip', 'Detail/DeviceChain')
@@ -199,3 +199,7 @@ def show(song, params, version, application):
             'controlsUnchanged': unchanged, 'showVerified': bool(verified), 'inspectionRequired': not verified,
             **({'error': error} if error else {}),
             'limitation': 'Selection and native view visibility only; does not establish desktop activation, pixel visibility, timeline scrolling, plug-in editor visibility, sound or hidden content preservation. Changes control-surface focus and may unfold Group ancestors, expand devices and reveal Rack chains. Partial UI changes are retained.'}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (source if method == "get_live_navigation_context" else show)(song, params, state_version, application)

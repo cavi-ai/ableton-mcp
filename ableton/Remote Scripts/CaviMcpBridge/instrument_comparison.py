@@ -3,11 +3,9 @@ import json
 import uuid
 
 try:
-    from .bridge import (_track, _track_record, _track_state_snapshot, _clip_reference,
-                         _clip_timing, _midi_note_record, _set_fingerprint, _undo_step)
+    from .live_helpers import _track, _track_record, _track_state_snapshot, _clip_reference, _clip_timing, _midi_note_record, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import (_track, _track_record, _track_state_snapshot, _clip_reference,
-                        _clip_timing, _midi_note_record, _set_fingerprint, _undo_step)
+    from live_helpers import _track, _track_record, _track_state_snapshot, _clip_reference, _clip_timing, _midi_note_record, _set_fingerprint, _undo_step
 
 _comparisons = {}
 

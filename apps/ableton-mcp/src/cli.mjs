@@ -1,24 +1,33 @@
 #!/usr/bin/env node
-import { cp, mkdir, rm, readFile, readdir } from "node:fs/promises";
+import { cp, mkdir, rm, readFile, readdir, realpath } from "node:fs/promises";
 import { readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, platform as currentPlatform } from "node:os";
 import { PACKAGE_VERSION, defaultRemoteScriptRoots, isMainModule, resolveRuntimeConfig } from "./paths.mjs";
 import { createConfiguredService } from "./runtime.mjs";
 import { runtimeIdentity, withRuntimeIdentity } from "./runtime-identity.mjs";
 import { runStdio } from "./server.mjs";
+import { listSliceCatalog, sessionSelection } from "./tool-slices.mjs";
 import { UnixBridgeClient, bridgeFailureDetails } from "./bridge-client.mjs";
 import { performance } from 'node:perf_hooks';
 import { validateToolArguments, validateToolResult } from "./tool-validation.mjs";
-import { getPrompt, listPrompts } from "./prompts.mjs";
 import { serveManaged, restartManaged } from "./server-lifecycle.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const requiredCapabilities = JSON.parse(readFileSync(new URL("../../../ableton/Remote Scripts/CaviMcpBridge/capabilities.json", import.meta.url), "utf8"));
-const remoteScriptFiles = ["__init__.py", "arrangement_audio.py", "arrangement_audition.py", "arrangement_copy.py", "arrangement_creation.py", "arrangement_move.py", "arrangement_recording.py", "arrangement_return.py", "arrangement_section.py", "audio_capture.py", "audio_export.py", "audio_midi_sketch.py", "audio_reverse.py", "beat_repeat_fill.py", "bridge.py", "browser_load.py", "browser_preview.py", "capabilities.json", "clip_duplication.py", "clip_entry.py", "clip_envelope.py", "clip_hold.py", "clip_launch.py", "clip_loop_edit.py", "clip_mute.py", "clip_names.py", "clip_removal.py", "crossfader.py", "cue_jump.py", "device_ab.py", "device_bypass.py", "device_preset.py", "instrument_comparison.py", "live_navigation.py", "looper_export.py", "manual_override.py", "master_mixer.py", "midi_capture.py", "midi_clip_markers.py", "midi_crop.py", "midi_export.py", "midi_import.py", "midi_insertion.py", "midi_note_edit.py", "midi_note_removal.py", "midi_note_selection.py", "midi_retrograde.py", "midi_time_scaling.py", "object_colors.py", "panning.py", "parameter_automation.py", "parameter_display.py", "protocol.py", "rack_performance.py", "recording_setup.py", "return_mixer.py", "return_removal.py", "scene_capture.py", "scene_duplication.py", "scene_removal.py", "selected_control.py", "session_arrangement.py", "session_names.py", "session_overdub.py", "session_recording.py", "sidechain_routing.py", "signal_activity.py", "simpler_sample.py", "take_lanes.py", "track_arming.py", "track_bounce.py", "track_copy.py", "track_freeze.py", "track_grouping.py", "track_mixer.py", "track_removal.py", "track_routing.py", "track_send.py", "track_volume.py", "transport_seek.py"];
 
-async function remoteScriptCopies({ sourceRoot, platform, home, applicationsRoot }) {
+async function packagedRemoteScriptFiles(sourceRoot) {
+  const names = await readdir(join(sourceRoot, "ableton", "Remote Scripts", "CaviMcpBridge"));
+  return names.filter(name => name !== "tests" && name !== "__pycache__" && !name.startsWith(".") && !name.endsWith(".pyc")).sort();
+}
+
+async function remoteScriptPath(path) {
+  try { return await realpath(path); }
+  catch (error) { if (error.code !== "ENOENT") throw error; return path; }
+}
+
+async function remoteScriptCopies({ sourceRoot, platform, home, applicationsRoot, loadedDirectory }) {
   const roots = defaultRemoteScriptRoots({ platform, home });
   if (platform === "darwin") {
     let apps = [];
@@ -27,23 +36,32 @@ async function remoteScriptCopies({ sourceRoot, platform, home, applicationsRoot
       .sort().map(name => join(applicationsRoot, name, "Contents", "App-Resources", "MIDI Remote Scripts")));
   }
   const source = join(sourceRoot, "ableton", "Remote Scripts", "CaviMcpBridge");
-  const copies = [];
-  for (const root of roots) {
-    const path = join(root, "CaviMcpBridge");
+  const paths = roots.map(root => join(root, "CaviMcpBridge"));
+  const loadedPath = typeof loadedDirectory === "string" && isAbsolute(loadedDirectory)
+    ? await remoteScriptPath(loadedDirectory) : undefined;
+  if (loadedPath) paths.push(loadedDirectory);
+  const copies = new Map();
+  const names = await packagedRemoteScriptFiles(sourceRoot);
+  for (const path of paths) {
+    const canonicalPath = path === loadedDirectory ? loadedPath : await remoteScriptPath(path);
+    if (copies.has(canonicalPath)) continue;
     let installed;
     try { installed = await readFile(join(path, "__init__.py")); }
-    catch (error) { if (error.code === "ENOENT") continue; throw error; }
+    catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      if (canonicalPath !== loadedPath) continue;
+    }
     const differingFiles = [];
-    for (const name of remoteScriptFiles) {
+    for (const name of names) {
       let actual;
       try { actual = name === "__init__.py" ? installed : await readFile(join(path, name)); }
       catch (error) { if (error.code !== "ENOENT") throw error; }
       const expected = await readFile(join(source, name));
       if (!actual?.equals(expected)) differingFiles.push(name);
     }
-    copies.push({ path, matchesPackagedFiles: differingFiles.length === 0, differingFiles });
+    copies.set(canonicalPath, { path, matchesPackagedFiles: differingFiles.length === 0, differingFiles });
   }
-  return copies;
+  return { copies: [...copies.values()], loadedCopy: copies.get(loadedPath) };
 }
 
 export function parseCli(argv) {
@@ -94,7 +112,8 @@ export async function runCli(argv, dependencies = {}) {
   }
   if (parsed.command === "doctor") {
     const config = resolveRuntimeConfig(env, { platform, home });
-    const bridgeProbe = dependencies.bridgeProbe || (() => new UnixBridgeClient(config.socketPath).request("get_live_state", {}));
+    const probeClient = dependencies.bridgeProbe ? undefined : new UnixBridgeClient(config.socketPath);
+    const bridgeProbe = dependencies.bridgeProbe || (() => probeClient.request("get_live_state", {}));
     let bridgeState;
     let reason;
     let probeFailure;
@@ -109,10 +128,16 @@ export async function runCli(argv, dependencies = {}) {
     } catch (error) {
       reason = typeof error?.message === 'string' && error.message ? error.message : 'Live-state probe failed without an error message';
       probeFailure = error;
+    } finally {
+      probeClient?.close();
     }
     const probeElapsedMs = performance.now() - probeStarted;
     const protocol = bridgeState || probeFailure?.bridgeProgress?.protocolValidated ? 'compatible' :
       probeFailure?.code === 'BRIDGE_UPGRADE_REQUIRED' ? 'incompatible' : 'unconfirmed';
+    const { copies, loadedCopy } = await remoteScriptCopies({ sourceRoot, platform, home,
+      applicationsRoot: dependencies.applicationsRoot || "/Applications", loadedDirectory: bridgeState?.scriptDirectory });
+    if (!reason && loadedCopy && !loadedCopy.matchesPackagedFiles)
+      reason = `Remote Script files differ from package: ${loadedCopy.differingFiles.join(", ")}`;
     const result = {
       ok: Boolean(bridgeState) && !reason,
       serverIdentity: runtimeIdentity(),
@@ -131,8 +156,7 @@ export async function runCli(argv, dependencies = {}) {
       },
       catalog: { configured: Boolean(config.catalogPath), path: config.catalogPath || null },
       remoteScriptRoots: defaultRemoteScriptRoots({ platform, home }),
-      remoteScriptCopies: await remoteScriptCopies({ sourceRoot, platform, home,
-        applicationsRoot: dependencies.applicationsRoot || "/Applications" })
+      remoteScriptCopies: copies
     };
     print(result, parsed.json, stdout);
     return result;
@@ -146,10 +170,16 @@ export async function runCli(argv, dependencies = {}) {
     return result;
   }
   if (parsed.command === "serve") {
+    const selection = sessionSelection(env);
     if (!dependencies.runtimeFactory) { await serveManaged({ env }); return { served: true }; }
     const runtime = runtimeFactory(env);
-    try { await runStdio({ service: runtime.service, toolProfile: env.ABLETON_MCP_TOOL_PROFILE || "all" }); } finally { runtime.close(); }
+    try { await runStdio({ service: runtime.service, ...selection }); } finally { runtime.close(); }
     return { served: true };
+  }
+  if (parsed.command === "slices") {
+    const result = { slices: listSliceCatalog() };
+    print(result, parsed.json, stdout);
+    return result;
   }
   if (parsed.command === "status") {
     const runtime = runtimeFactory(env);
@@ -183,21 +213,7 @@ export async function runCli(argv, dependencies = {}) {
       return result;
     } finally { runtime.close(); }
   }
-  if (parsed.command === "prompts") {
-    const result = { prompts: listPrompts() };
-    print(result, parsed.json, stdout);
-    return result;
-  }
-  if (parsed.command === "prompt") {
-    const name = parsed.args[0];
-    if (!name) throw new Error("prompt requires a template name");
-    const encodedArgs = option(parsed.args, "--args") || "{}";
-    const args = JSON.parse(encodedArgs);
-    const result = getPrompt(name, args);
-    print(result, parsed.json, stdout);
-    return result;
-  }
-  const result = { commands: ["install", "uninstall", "doctor", "identity", "serve", "restart", "status", "call", "resource", "prompts", "prompt"], usage: "ableton-mcp <command> [--json]" };
+  const result = { commands: ["install", "uninstall", "doctor", "identity", "serve", "slices", "restart", "status", "call", "resource"], usage: "ableton-mcp <command> [--json]" };
   print(result, parsed.json, stdout);
   return result;
 }

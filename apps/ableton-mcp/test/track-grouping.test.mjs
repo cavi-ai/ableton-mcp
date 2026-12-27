@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
 import {validateToolArguments} from '../src/tool-validation.mjs';
-import {getPrompt} from '../src/prompts.mjs';
 import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 test('native window inventory includes omitted document and focused modal windows',async()=>{
  const context={};runInNewContext(await readFile(new URL('../src/live-track-grouping.js',import.meta.url),'utf8'),context);
@@ -48,9 +48,18 @@ test('uncertain command outcomes preserve actual native status and are never rep
  const f=fixture();f.host.commit=async()=>{f.grouped=true;throw Object.assign(Error('reply lost'),{groupRequested:null});};const p=await f.service.call('group_tracks',args),r=await confirmed(f,p);assert.equal(r.groupRequested,null);assert.equal(r.groupVerified,false);assert.equal(r.observed.groupVerified,true);assert.equal(f.counts.cancels,0);assert.equal((await f.service.call('get_track_grouping_status',{groupingId:'handle'})).groupVerified,true);
 });
 test('incomplete verification cannot claim native grouping success',async()=>{
- for(const corrupt of [r=>delete r.materialPreserved,r=>r.members[0].trackId='track-99',r=>r.members[0].sourceTrackId='track-9',r=>r.group.isGroup=false]){
- const f=fixture(),original=f.bridge.request;f.bridge.request=async(...a)=>{const r=await original(...a);if(a[0]==='get_track_grouping_status'&&r.groupVerified)corrupt(r);return r;};const p=await f.service.call('group_tracks',args),r=await confirmed(f,p);assert.equal(r.groupVerified,false);assert.equal(r.observed.inspectionRequired,true);
+ for(const corrupt of [r=>delete r.group,r=>r.group=null,r=>delete r.members,r=>r.members={},r=>r.members[0]=null]){
+ const f=fixture(),original=f.bridge.request;f.bridge.request=async(...a)=>{const r=await original(...a);if(a[0]==='get_track_grouping_status'&&r.groupVerified)corrupt(r);return r;};const p=await f.service.call('group_tracks',args),r=await confirmed(f,p);assert.equal(r.groupVerified,false);assert.equal(r.observed.inspectionRequired,true);assert.equal(r.observed.bridgeReportedGroupVerified,true);
  }
+});
+test('a verified bridge receipt is trusted without re-deriving member track IDs',async()=>{
+ const f=fixture(),original=f.bridge.request;let receipt;f.bridge.request=async(...a)=>{const r=await original(...a);if(a[0]==='get_track_grouping_status'&&r.groupVerified){r.group={id:'track-7',isGroup:true};r.members[0].trackId='track-9';r.members[1].trackId='track-12';receipt=structuredClone(r);}return r;};
+ const p=await f.service.call('group_tracks',args),r=await confirmed(f,p);assert.equal(r.groupVerified,true);assert.deepEqual(r.observed,receipt);
+ assert.deepEqual(await f.service.call('get_track_grouping_status',{groupingId:'handle'}),receipt);
+});
+test('a verified receipt for different source tracks does not verify the request',async()=>{
+ const f=fixture(),original=f.bridge.request;f.bridge.request=async(...a)=>{const r=await original(...a);if(a[0]==='get_track_grouping_status'&&r.groupVerified)r.members[0].sourceTrackId='track-9';return r;};
+ const p=await f.service.call('group_tracks',args),r=await confirmed(f,p);assert.equal(r.groupVerified,false);assert.equal(r.observed.groupVerified,true);
 });
 test('grouping requires exactly the native topology version advance',async()=>{
  for(const stateVersion of [3,5]){
@@ -62,9 +71,5 @@ test('a successful truncated receipt cannot satisfy a larger requested grouping'
  const f=fixture(),original=f.bridge.request,request={...args,trackIds:['track-2','track-3','track-4']};f.bridge.request=async(...a)=>{const r=await original(...a);if(a[0]==='get_track_grouping_source')r.targets.push({trackId:'track-4',name:'Part 2',uiPath:'.Track[4]',contentSha256:'content'});return r;};const p=await f.service.call('group_tracks',request),r=await f.service.call('group_tracks',{...request,dryRun:false,confirmationToken:p.confirmation.token,planHash:p.confirmation.planHash});assert.equal(r.groupVerified,false);
 });
 test('grouping and recovery tools are available only in all profile',async()=>{
- const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),tools=(await all({id:1,method:'tools/list'})).result.tools;assert.equal(tools.find(t=>t.name==='get_track_grouping_status').annotations.readOnlyHint,true);assert.equal(tools.find(t=>t.name==='group_tracks').annotations.readOnlyHint,false);assert.equal((await core({id:2,method:'tools/call',params:{name:'group_tracks',arguments:args}})).error.code,-32601);
-});
-test('grouping workflow retains recovery context and refreshes shifted IDs before naming the bus',()=>{
- assert.throws(()=>getPrompt('group-session-tracks'),/required/);const text=getPrompt('group-session-tracks',{request:'Group the two named synth layers as Synth bus'}).messages[0].content.text;
- for(const required of ['Group the two named synth layers as Synth bus','group_tracks','get_track_grouping_status','groupingId','consecutive','rename_session_object','track IDs','hidden'])assert.ok(text.includes(required),required);
+ const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),tools=(await listedTools(all));assert.equal(tools.find(t=>t.name==='get_track_grouping_status').annotations.readOnlyHint,true);assert.equal(tools.find(t=>t.name==='group_tracks').annotations.readOnlyHint,false);assert.equal((await core({id:2,method:'tools/call',params:{name:'group_tracks',arguments:args}})).error.code,-32601);
 });

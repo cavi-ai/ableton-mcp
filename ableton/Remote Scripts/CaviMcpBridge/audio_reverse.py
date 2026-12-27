@@ -2,10 +2,10 @@
 import os
 import uuid
 try:
-    from .bridge import _track, _audio_clip, _audio_clip_state, _clip_timing, _set_fingerprint
+    from .live_helpers import _track, _audio_clip, _audio_clip_state, _clip_timing, _set_fingerprint
     from .midi_export import _track_ui_path
 except ImportError:
-    from bridge import _track, _audio_clip, _audio_clip_state, _clip_timing, _set_fingerprint
+    from live_helpers import _track, _audio_clip, _audio_clip_state, _clip_timing, _set_fingerprint
     from midi_export import _track_ui_path
 
 _song = None
@@ -94,3 +94,8 @@ def select(song, params, version, application):
     application.view.focus_view('Detail/Clip')
     if song.view.detail_clip != clip or song.view.selected_track != track: raise RuntimeError('audio reversal selection did not verify')
     return {'stateVersion':version+1,'source':source(song,params,version+1)}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (source(song, params, state_version) if method == "get_audio_clip_reverse_source" else
+            select(song, params, state_version, application))

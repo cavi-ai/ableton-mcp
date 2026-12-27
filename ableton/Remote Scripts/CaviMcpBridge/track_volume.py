@@ -4,9 +4,9 @@ import re
 import uuid
 
 try:
-    from .bridge import _device_owner, _set_fingerprint, _parameter_automation_state, _undo_step
+    from .live_helpers import _device_owner, _set_fingerprint, _parameter_automation_state, _undo_step
 except ImportError:
-    from bridge import _device_owner, _set_fingerprint, _parameter_automation_state, _undo_step
+    from live_helpers import _device_owner, _set_fingerprint, _parameter_automation_state, _undo_step
 
 _song = None
 _identities = {}
@@ -164,3 +164,7 @@ def apply(song, params, version):
         raise RuntimeError('fader changed after undo completion; inspect the retained partial result')
     return {"stateVersion": version + 1, "trackId": params["trackId"], "changed": changed,
             "volume": observed, "verified": True}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (source if method == "get_track_volume_edit_context" else apply)(song, params, state_version)

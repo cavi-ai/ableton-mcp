@@ -2,9 +2,12 @@ import copy
 import os
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from bridge import dispatch_request
+from protocol import decode_lines, encode_message
 from test_dispatch import Song, MidiNote, DrumRack
 
 
@@ -61,8 +64,7 @@ class MusicalPartsTests(unittest.TestCase):
             with self.subTest(parts=parts), self.assertRaises(ValueError):
                 self.read(parts)
 
-    def test_total_note_limit_rejects_whole_request_instead_of_sampling(self):
-        from types import SimpleNamespace
+    def test_total_note_limit_fits_the_default_frame_and_rejects_larger_requests(self):
         parts = []
         self.song.tracks[0].clip_slots = []
         for index in range(5):
@@ -70,6 +72,12 @@ class MusicalPartsTests(unittest.TestCase):
             clip.extended_notes = [MidiNote(i) for i in range(4096)]
             self.song.tracks[0].clip_slots.append(SimpleNamespace(has_clip=True, clip=clip))
             parts.append({"trackId": "track-0", "clipId": f"track-0:clip-{index}"})
+        frame = encode_message({"id": "analysis", "result": self.read(parts[:4])})
+        self.assertGreater(len(frame), 1024 * 1024)
+        with patch.dict(os.environ, {"ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES": ""}):
+            messages, remainder = decode_lines(frame)
+        self.assertEqual(remainder, b"")
+        self.assertEqual([len(part["notes"]) for part in messages[0]["result"]["parts"]], [4096] * 4)
         with self.assertRaisesRegex(ValueError, "16384"):
             self.read(parts)
 

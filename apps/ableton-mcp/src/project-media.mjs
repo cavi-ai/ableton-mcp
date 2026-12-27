@@ -8,6 +8,7 @@ import {dirname,join,resolve,relative,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {XMLParser,XMLValidator} from 'fast-xml-parser';
 import {hashPlan} from './confirmation-store.mjs';
+import {beginGuardedWrite} from './guarded-write.mjs';
 import {requestSignal} from './request-context.mjs';
 import {MacLiveSetHost} from './live-set-host.mjs';
 
@@ -103,9 +104,7 @@ export async function collectProjectMedia(bridge,confirmations,host,args){
   };
   const before=await read(),plan={method:'collect_project_media',before,
     warning:'Collects all four native media categories, including Factory Packs, and saves this Set. Copies files into its existing Project and can use substantial disk space. Saves current native state; no automatic deletion, undo or replay. Sample checks do not certify plug-ins, licenses, Max dependencies or every Set in the Project.'};
-  if(args.dryRun!==false)return {dryRun:true,plan,confirmation:confirmations.issue(plan)};
-  if(args.planHash!==hashPlan(plan))throw Error('collection confirmation context changed');
-  confirmations.consume(args.confirmationToken,args.planHash);
+  const reply=beginGuardedWrite(confirmations,plan,args,{mismatch:'collection confirmation context changed'});if(reply)return reply;
   let prepared,ui,error,cleanup,after;
   const recheck=async native=>{try{requestSignal()?.throwIfAborted();const expected=native?before:{live:before.live,media:before.media};if(hashPlan(await read(native))!==hashPlan(expected))throw Error('collection context changed before native command');}catch(failure){throw Object.assign(failure,{collectionRequested:false});}};
   try{prepared=await host.prepare(before,{beforePrepare:()=>recheck(true),signal:requestSignal()});ui=await host.commit(before,prepared,{beforeCommit:()=>recheck(false),signal:requestSignal()});}
@@ -130,7 +129,7 @@ export class MacProjectMediaHost{
   async prepare(source,{beforePrepare,signal}){
     if(this.busy)throw Object.assign(Error('collection UI is already active'),{collectionRequested:false});this.busy=true;
     let dispatched=false;
-    try{const owner=await this.owner(source.live),focus=JSON.parse((await this.execute('/usr/bin/osascript',['-l','JavaScript',focusScript,JSON.stringify({...owner,windowId:source.native.mainWindowId})],{timeout:10000,maxBuffer:65536,signal})).stdout);if(!focus.focused)throw Error('Live focus did not verify');await beforePrepare();dispatched=true;return {...owner,...await this.call(owner,source.live,{action:'prepare',expected:source.native},signal)};}
+    try{const owner=await this.owner(source.live),focus=JSON.parse((await this.execute('/usr/bin/osascript',['-l','JavaScript',focusScript,JSON.stringify({...owner,windowId:source.native.mainWindowId})],{timeout:10000,maxBuffer:65536,signal})).stdout);if(!focus.focused)throw Error('Live window is not on screen');await beforePrepare();dispatched=true;return {...owner,...await this.call(owner,source.live,{action:'prepare',expected:source.native},signal)};}
     catch(error){this.busy=false;error.collectionRequested??=false;if(dispatched)error.requiresInspection=true;throw error;}
   }
   async commit(source,prepared,{beforeCommit,signal}){try{await beforeCommit();const owner=await this.owner(source.live);if(owner.pid!==prepared.pid)throw Object.assign(Error('Live process changed'),{collectionRequested:false});return await this.call(owner,source.live,{action:'commit',prepared},signal);}finally{this.busy=false;}}

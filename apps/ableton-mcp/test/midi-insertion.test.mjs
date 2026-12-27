@@ -45,7 +45,7 @@ test('unsafe contexts and colliding same-pitch notes refuse without mutation',as
 test('schema rejects invalid and identity-bearing additions before native access',async()=>{
  const f=fixture(),route=createRouter(f.service);
  for(const notes of [[{...note,noteId:7}],[{...note,pitch:128}],[{...note,probability:2}],[{...note,velocity:1.5}],[],Array(4097).fill(note)]){
-  const r=await route({id:1,method:'tools/call',params:{name:'insert_midi_notes',arguments:{...f.args,notes}}});assert.equal(r.error?.code,-32602);
+  const r=await route({id:1,method:'tools/call',params:{name:'insert_midi_notes',arguments:{...f.args,notes}}});assert.equal(r.error,undefined);assert.equal(r.result.isError,true);assert.match(r.result.content[0].text,/invalid tool arguments/);
  }
  const core=createRouter(f.service,{toolProfile:'core'});
  assert.equal((await core({id:1,method:'tools/call',params:{name:'get_midi_note_insertion_context',arguments:f.target}})).error.code,-32601);

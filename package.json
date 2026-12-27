@@ -1,6 +1,6 @@
 {
   "name": "@cavi-ai/ableton-mcp",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Local-first Ableton Live MCP server, CLI, and Remote Script bridge",
   "keywords": [
     "ableton",
@@ -16,13 +16,14 @@
   ],
   "license": "MIT",
   "author": "CAVI AI",
-  "homepage": "https://github.com/cavi-ai/ableton-mcp#readme",
-  "bugs": {
-    "url": "https://github.com/cavi-ai/ableton-mcp/issues"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/cavi-ai/ableton-mcp.git"
+  },
+  "homepage": "https://cavi-ai.xyz/products/ableton-mcp/",
+  "bugs": {
+    "url": "https://cavi-ai.xyz/about/",
+    "email": "zigzagzig@agentmail.to"
   },
   "type": "module",
   "bin": {
@@ -32,6 +33,24 @@
     "apps/ableton-mcp/src",
     "ableton/Remote Scripts/CaviMcpBridge/__init__.py",
     "ableton/Remote Scripts/CaviMcpBridge/bridge.py",
+    "ableton/Remote Scripts/CaviMcpBridge/dispatch_table.py",
+    "ableton/Remote Scripts/CaviMcpBridge/live_state.py",
+    "ableton/Remote Scripts/CaviMcpBridge/session_orientation.py",
+    "ableton/Remote Scripts/CaviMcpBridge/selection_context.py",
+    "ableton/Remote Scripts/CaviMcpBridge/song_musical_context.py",
+    "ableton/Remote Scripts/CaviMcpBridge/transport_recording_context.py",
+    "ableton/Remote Scripts/CaviMcpBridge/transport_context.py",
+    "ableton/Remote Scripts/CaviMcpBridge/track_list.py",
+    "ableton/Remote Scripts/CaviMcpBridge/scene_list.py",
+    "ableton/Remote Scripts/CaviMcpBridge/live_helpers.py",
+    "ableton/Remote Scripts/CaviMcpBridge/helpers_browser.py",
+    "ableton/Remote Scripts/CaviMcpBridge/helpers_clip.py",
+    "ableton/Remote Scripts/CaviMcpBridge/helpers_device.py",
+    "ableton/Remote Scripts/CaviMcpBridge/helpers_midi.py",
+    "ableton/Remote Scripts/CaviMcpBridge/helpers_mixer.py",
+    "ableton/Remote Scripts/CaviMcpBridge/helpers_performance.py",
+    "ableton/Remote Scripts/CaviMcpBridge/helpers_snapshot.py",
+    "ableton/Remote Scripts/CaviMcpBridge/helpers_track.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_audio.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_creation.py",
     "ableton/Remote Scripts/CaviMcpBridge/arrangement_copy.py",
@@ -121,7 +140,32 @@
     "ableton/Remote Scripts/CaviMcpBridge/track_arming.py",
     "ableton/Remote Scripts/CaviMcpBridge/track_routing.py",
     "ableton/Remote Scripts/CaviMcpBridge/sidechain_routing.py",
-    "ableton/Remote Scripts/CaviMcpBridge/track_mixer.py"
+    "ableton/Remote Scripts/CaviMcpBridge/track_mixer.py",
+    "ableton/Remote Scripts/CaviMcpBridge/audio_clip_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/beat_repeat.py",
+    "ableton/Remote Scripts/CaviMcpBridge/bridge_protocol_read.py",
+    "ableton/Remote Scripts/CaviMcpBridge/browser_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/clip_envelope_read.py",
+    "ableton/Remote Scripts/CaviMcpBridge/clip_groove.py",
+    "ableton/Remote Scripts/CaviMcpBridge/clip_launch_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/clip_list.py",
+    "ableton/Remote Scripts/CaviMcpBridge/clip_timing.py",
+    "ableton/Remote Scripts/CaviMcpBridge/clip_timing_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/cue_points.py",
+    "ableton/Remote Scripts/CaviMcpBridge/device_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/history.py",
+    "ableton/Remote Scripts/CaviMcpBridge/looper.py",
+    "ableton/Remote Scripts/CaviMcpBridge/midi_import_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/midi_notes.py",
+    "ableton/Remote Scripts/CaviMcpBridge/midi_parts_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/mixer_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/performance_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/session_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/song_musical_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/state_snapshot_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/track_routing_write.py",
+    "ableton/Remote Scripts/CaviMcpBridge/track_structure.py",
+    "ableton/Remote Scripts/CaviMcpBridge/transport_write.py"
   ],
   "workspaces": [
     "apps/*",
@@ -139,7 +183,7 @@
     "catalog:omnisphere-pilot": "node packages/nks-pipeline/scripts/build-omnisphere-pilot.mjs",
     "test": "npm --workspace @cavi-ai/nks-pipeline test && npm --workspace @cavi-ai/ableton-mcp-core test && python3 -m unittest discover -s 'ableton/Remote Scripts/CaviMcpBridge/tests' && npm run docs:test",
     "test:mcp": "npm --workspace @cavi-ai/ableton-mcp-core test",
-    "eval:core": "ABLETON_MCP_TOOL_PROFILE=core MCPEVAL_HOME=.tmp/mcpeval mcpeval probe --server ableton-mcp-core --manifest evals/core.manifest.json -- node apps/ableton-mcp/src/cli.mjs serve",
+    "eval:core": "env -u ABLETON_MCP_TOOL_SLICES ABLETON_MCP_TOOL_PROFILE=core MCPEVAL_HOME=.tmp/mcpeval mcpeval probe --server ableton-mcp-core --manifest evals/core.manifest.json -- node apps/ableton-mcp/src/cli.mjs serve",
     "acceptance:live": "node scripts/acceptance/live.mjs",
     "test:pipeline": "npm --workspace @cavi-ai/nks-pipeline test",
     "docs:build": "node scripts/docs/build.mjs",
@@ -149,16 +193,16 @@
     "verify:package": "node scripts/package-e2e.mjs"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=26"
   },
   "dependencies": {
+    "@cavi-ai/mcp-core": "github:cavi-ai/mcp-core#main",
     "ajv": "8.20.0",
-    "midi-file": "1.2.4",
-    "fast-xml-parser": "5.11.2",
-    "@cavi-ai/api-client": "0.22.0"
+    "fast-xml-parser": "5.12.1",
+    "midi-file": "1.2.4"
   },
   "devDependencies": {
-    "@cavi-ai/mcp-eval": "0.8.0",
-    "ws": "8.22.1"
+    "@cavi-ai/mcp-eval": "0.9.1",
+    "ws": "8.23.1"
   }
 }

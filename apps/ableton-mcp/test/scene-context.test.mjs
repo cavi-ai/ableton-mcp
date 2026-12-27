@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function row(index,{action='launch-clip',armed=false,recording=false,willRecord=null}={}){
   const group=action==='group-slot',hasClip=action==='launch-clip';
@@ -47,8 +48,8 @@ test('scene preview validates identities before native access and stays outside 
   let calls=0;const service=new ToolService({bridge:{request:async()=>{calls++;return context();}}});
   for(const sceneId of [undefined,'scene-00','scene--1','other'])await assert.rejects(service.call('get_scene_launch_context',{sceneId}),/sceneId/);
   assert.equal(calls,0);
-  const all=createRouter(service),core=createRouter(service,{toolProfile:'core'}),listed=await all({id:1,method:'tools/list'});
-  assert.equal(listed.result.tools.find(t=>t.name==='get_scene_launch_context').annotations.readOnlyHint,true);
+  const all=createRouter(service),core=createRouter(service,{toolProfile:'core'}),listed=await listedTools(all);
+  assert.equal(listed.find(t=>t.name==='get_scene_launch_context').annotations.readOnlyHint,true);
   assert.equal((await core({id:2,method:'tools/call',params:{name:'get_scene_launch_context',arguments:{sceneId:'scene-0'}}})).error.code,-32601);
   assert.equal((await all({id:3,method:'tools/call',params:{name:'get_scene_launch_context',arguments:{sceneId:'scene-0'}}})).result.structuredContent.scene.name,'Chorus');
 });

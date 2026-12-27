@@ -40,7 +40,7 @@ test('schema rejects missing mixed or foreign targets and keeps tools in all pro
  const f=fixture(),route=createRouter(f.service);
  for(const args of [{expectedStateVersion:4,value:.6},{...f.args,targetDisplay:'600 Hz'},
   {...f.args,trackId:'track-1'},{...f.args,value:'600 Hz'},{...f.args,expectedSelectionToken:''}]){
-  const r=await route({id:1,method:'tools/call',params:{name:'set_selected_parameter',arguments:args}});assert.equal(r.error?.code,-32602);
+  const r=await route({id:1,method:'tools/call',params:{name:'set_selected_parameter',arguments:args}});assert.equal(r.error,undefined);assert.equal(r.result.isError,true);assert.match(r.result.content[0].text,/invalid tool arguments/);
  }
  const core=createRouter(f.service,{toolProfile:'core'});
  assert.equal((await core({id:1,method:'tools/call',params:{name:'get_selected_parameter_context',arguments:{}}})).error.code,-32601);

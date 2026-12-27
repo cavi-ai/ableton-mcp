@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 test("clip analysis rejects a bridge source belonging to another clip before opening it", async () => {
   const service = new ToolService({ bridge: { request: async (method, target) => {
@@ -521,8 +522,8 @@ test("audio analysis rejects network sources and unbounded windows", async () =>
 
 test("MCP audio analysis validates bounded windows before running analysis", async () => {
   const route = createRouter(new ToolService({}));
-  const listed = await route({ id: 1, method: "tools/list" });
-  assert.ok(listed.result.tools.some(tool => tool.name === "analyze_audio_file"));
+  const listed = await listedTools(route);
+  assert.ok(listed.some(tool => tool.name === "analyze_audio_file"));
   for (const arguments_ of [
     { sourcePath: "/audio.wav", durationSeconds: 61 },
     { sourcePath: "/audio.wav", startSeconds: -1 },
@@ -531,7 +532,9 @@ test("MCP audio analysis validates bounded windows before running analysis", asy
     { sourcePath: "/audio.wav", includePitch: "yes" }
   ]) {
     const reply = await route({ id: 2, method: "tools/call", params: { name: "analyze_audio_file", arguments: arguments_ } });
-    assert.equal(reply.error.code, -32602);
+    assert.equal(reply.error, undefined);
+    assert.equal(reply.result.isError, true);
+    assert.match(reply.result.content[0].text, /invalid tool arguments/);
   }
   const remote = await route({ id: 3, method: "tools/call", params: { name: "analyze_audio_file", arguments: { sourcePath: "https://example.com/a.wav" } } });
   assert.equal(remote.error, undefined);

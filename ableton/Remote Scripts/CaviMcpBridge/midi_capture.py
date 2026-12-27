@@ -4,13 +4,13 @@ import json
 import uuid
 
 try:
-    from .bridge import (_clip_list, _clip_timing, _midi_note_record, _track_routing,
-                         _track_midi_routing, _transport_recording_context,
-                         _song_musical_context, _set_fingerprint)
+    from .transport_recording_context import read as _transport_recording_context
+    from .song_musical_context import read as _song_musical_context
+    from .live_helpers import _clip_list, _clip_timing, _midi_note_record, _track_routing, _track_midi_routing, _set_fingerprint
 except ImportError:
-    from bridge import (_clip_list, _clip_timing, _midi_note_record, _track_routing,
-                        _track_midi_routing, _transport_recording_context,
-                        _song_musical_context, _set_fingerprint)
+    from transport_recording_context import read as _transport_recording_context
+    from song_musical_context import read as _song_musical_context
+    from live_helpers import _clip_list, _clip_timing, _midi_note_record, _track_routing, _track_midi_routing, _set_fingerprint
 
 _identity = None
 _token = None
@@ -123,3 +123,7 @@ def capture(song, params, version):
     except Exception as error:
         receipt['verificationError'] = str(error)
     return receipt
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song, state_version) if method == "get_midi_capture_context" else capture(song, params, state_version)

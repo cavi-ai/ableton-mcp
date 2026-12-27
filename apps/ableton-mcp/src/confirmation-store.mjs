@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { confirmationMismatchPolicy } from "./runtime-limits.mjs";
 
 function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
@@ -15,8 +16,9 @@ export function hashPlan(plan) {
 }
 
 export class ConfirmationStore {
-  constructor({ ttlMs = 60000 } = {}) {
+  constructor({ ttlMs = 60000, mismatchPolicy = confirmationMismatchPolicy() } = {}) {
     this.ttlMs = ttlMs;
+    this.mismatchPolicy = mismatchPolicy;
     this.entries = new Map();
   }
 
@@ -37,6 +39,7 @@ export class ConfirmationStore {
     const actual = Buffer.from(entry.planHash, "hex");
     const expected = Buffer.from(expectedPlanHash, "hex");
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      if (this.mismatchPolicy === "burn") this.entries.delete(token);
       throw new Error("confirmation plan hash mismatch");
     }
     this.entries.delete(token);
@@ -59,10 +62,11 @@ function verifyEntry(entry, expectedPlanHash, now) {
 }
 
 export class FileConfirmationStore {
-  constructor({ directory, ttlMs = 60000 }) {
+  constructor({ directory, ttlMs = 60000, mismatchPolicy = confirmationMismatchPolicy() }) {
     if (!directory) throw new Error("confirmation directory is required");
     this.directory = directory;
     this.ttlMs = ttlMs;
+    this.mismatchPolicy = mismatchPolicy;
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     chmodSync(directory, 0o700);
   }
@@ -102,7 +106,7 @@ export class FileConfirmationStore {
 
   consume(token, expectedPlanHash, now = Date.now()) {
     const path = join(this.directory, entryName(token));
-    const claimed = `${path}.consuming-${process.pid}-${randomBytes(8).toString("hex")}`;
+    let claimed = `${path}.consuming-${process.pid}-${randomBytes(8).toString("hex")}`;
     try {
       renameSync(path, claimed);
     } catch (error) {
@@ -111,8 +115,16 @@ export class FileConfirmationStore {
     }
     try {
       return verifyEntry(JSON.parse(readFileSync(claimed, "utf8")), expectedPlanHash, now);
+    } catch (error) {
+      if (this.mismatchPolicy === "keep" && /plan hash/.test(error.message)) {
+        renameSync(claimed, path);
+        claimed = null;
+      }
+      throw error;
     } finally {
-      try { unlinkSync(claimed); } catch (error) { if (error.code !== "ENOENT") throw error; }
+      if (claimed) {
+        try { unlinkSync(claimed); } catch (error) { if (error.code !== "ENOENT") throw error; }
+      }
     }
   }
 }

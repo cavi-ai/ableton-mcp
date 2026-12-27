@@ -6,20 +6,29 @@ import { fileURLToPath } from "node:url";
 
 const saveDialogScript = fileURLToPath(new URL("./live-set-save-dialog.js", import.meta.url));
 const saveStateScript = fileURLToPath(new URL("./live-set-save-state.js", import.meta.url));
+const recoveryPromptScript = fileURLToPath(new URL("./live-recovery-prompt.js", import.meta.url));
+const raiseScript = fileURLToPath(new URL("./live-app-raise.js", import.meta.url));
 const execFileAsync = promisify(execFile);
 const scriptDirectorySuffix = "/Contents/App-Resources/MIDI Remote Scripts/CaviMcpBridge";
-const saveScript = `tell application "System Events"
-  set frontApp to first application process whose frontmost is true
-  if bundle identifier of frontApp is not "com.ableton.live" then error "Ableton Live is not frontmost"
-  keystroke "s" using command down
-end tell`;
+const saveMenuScript = `function run(argv){
+  var input=JSON.parse(argv[0]),events=Application("System Events");
+  var processes=events.applicationProcesses.whose({unixId:input.pid})();
+  if(processes.length!==1||processes[0].bundleIdentifier()!=="com.ableton.live")throw Error("Expected the exact Live process");
+  var item=processes[0].menuBars()[0].menuBarItems.byName("File").menus()[0].menuItems.byName("Save Live Set");
+  if(!item.exists()||!item.enabled())throw Error("Save Live Set is missing or disabled; Live disables it for a Set without changes or behind a dialog (get_live_dialog_state)");
+  item.actions.byName("AXPress").perform();
+}`;
 
 export class MacLiveSetHost {
-  constructor({ platform = process.platform, run = execFileAsync, appPath, bridgeSocketPath } = {}) {
+  constructor({ platform = process.platform, run = execFileAsync, appPath, bridgeSocketPath, bridgeLimits } = {}) {
     this.platform = platform;
     this.run = run;
     this.configuredAppPath = appPath;
     this.bridgeSocketPath = bridgeSocketPath;
+    this.bridgeEnvironment = {
+      ...(bridgeSocketPath ? { ABLETON_MCP_BRIDGE_SOCKET: bridgeSocketPath } : {}),
+      ...bridgeLimits
+    };
   }
 
   #requireMac() {
@@ -76,7 +85,7 @@ export class MacLiveSetHost {
     if (((await stat(binary.path, { bigint: true })).mode & 0o111n) === 0n)
       throw new Error("Ableton Live binary is not executable");
     return { app: { path, executable: binary.path, version: metadata.CFBundleShortVersionString ?? null, infoFile, binary },
-      running: await this.runningProcesses(), environment: this.bridgeSocketPath ? { ABLETON_MCP_BRIDGE_SOCKET: this.bridgeSocketPath } : {} };
+      running: await this.runningProcesses(), environment: { ...this.bridgeEnvironment } };
   }
 
   async runningProcesses() {
@@ -91,6 +100,65 @@ export class MacLiveSetHost {
       running.push({ pid: Number(match[1]), path: executable });
     }
     return running;
+  }
+
+  // Live's crash-recovery prompt blocks startup before the bridge loads.
+  async recoveryPrompt({ answer, message, signal } = {}) {
+    this.#requireMac();
+    signal?.throwIfAborted();
+    const processes = await this.runningProcesses(), binary = "/Contents/MacOS/Live";
+    if (processes.length !== 1 || !processes[0].path.endsWith(`.app${binary}`))
+      throw new Error("Live's recovery prompt requires exactly one running Live app");
+    const appPath = processes[0].path.slice(0, -binary.length);
+    if (this.configuredAppPath && await realpath(this.configuredAppPath) !== appPath)
+      throw new Error("the running Live is not the configured ABLETON_MCP_LIVE_APP_PATH app");
+    const input = { pid: processes[0].pid, appPath, ...(answer === undefined ? {} : { answer, message }) };
+    try {
+      const result = await this.run("/usr/bin/osascript", ["-l", "JavaScript", recoveryPromptScript, JSON.stringify(input)],
+        { timeout: 20000, maxBuffer: 65536, signal });
+      return { pid: input.pid, appPath, ...JSON.parse(result.stdout) };
+    } catch (error) {
+      signal?.throwIfAborted();
+      throw new Error(`Live recovery prompt: ${String(error.stderr || error.message).trim().slice(0, 600)}`);
+    }
+  }
+
+  // Brings the exact running Live to the front of the current desktop; observe reads without activating.
+  async raise({ observe = false, expected, signal } = {}) {
+    this.#requireMac();
+    signal?.throwIfAborted();
+    const processes = await this.runningProcesses(), binary = "/Contents/MacOS/Live";
+    if (processes.length !== 1 || !processes[0].path.endsWith(`.app${binary}`))
+      throw new Error("raising Live requires exactly one running Live app");
+    const appPath = processes[0].path.slice(0, -binary.length);
+    if (this.configuredAppPath && await realpath(this.configuredAppPath) !== appPath)
+      throw new Error("the running Live is not the configured ABLETON_MCP_LIVE_APP_PATH app");
+    const pid = processes[0].pid;
+    if (!observe && (expected?.pid !== pid || expected.appPath !== appPath))
+      throw new Error("the confirmed Ableton Live process changed before activation");
+    const input = { pid, appPath, ...(observe ? { action: "observe" } : {}) };
+    try {
+      const result = await this.run("/usr/bin/osascript", ["-l", "JavaScript", raiseScript, JSON.stringify(input)],
+        { timeout: 15000, maxBuffer: 65536, signal });
+      return { pid: input.pid, appPath, ...JSON.parse(result.stdout) };
+    } catch (error) {
+      signal?.throwIfAborted();
+      throw new Error(`Live raise: ${String(error.stderr || error.message).trim().slice(0, 600)}`);
+    }
+  }
+
+  // The nearest folder at or above directory that holds Live's "Ableton Project Info" folder, or null.
+  async projectFor(directory) {
+    const identity = async target => {
+      const info = await lstat(target, { bigint: true });
+      if (!info.isDirectory()) throw new Error("Save As context must be a directory, not a symlink");
+      return { path: target, dev: String(info.dev), ino: String(info.ino) };
+    };
+    for (let folder = directory; ; folder = dirname(folder)) {
+      try { return { path: folder, marker: await identity(join(folder, "Ableton Project Info")) }; }
+      catch (error) { if (error.code !== "ENOENT") throw error; }
+      if (dirname(folder) === folder) return null;
+    }
   }
 
   async saveAsDestination(path) {
@@ -109,13 +177,7 @@ export class MacLiveSetHost {
       return { path: target, dev: String(info.dev), ino: String(info.ino) };
     };
     const parent = await identity(parentPath);
-    let project = null;
-    for (let folder = parentPath; ; folder = dirname(folder)) {
-      const marker = join(folder, "Ableton Project Info");
-      try { project = { path: folder, marker: await identity(marker) };break; }
-      catch (error) { if (error.code !== "ENOENT") throw error; }
-      if (dirname(folder) === folder) break;
-    }
+    const project = await this.projectFor(parentPath);
     const absent = async target => {
       try { await lstat(target); }
       catch (error) { if (error.code === "ENOENT") return;throw error; }
@@ -137,8 +199,8 @@ export class MacLiveSetHost {
     const processes = await this.runningProcesses();
     if (processes.length !== 1 || processes[0].path !== executable)
       throw new Error("Save As requires exactly one running instance of the requested Live app");
+    // The panel opens and is committed in the background. Nothing raises Live.
     const input = { pid: processes[0].pid, parent: destination.parent.path, name: destination.name };
-    await this.run("/usr/bin/open", ["-a", canonicalApp], { timeout: 5000, signal });
     const dialog = async (action, prepared = {}, operationSignal = signal) => {
       operationSignal?.throwIfAborted();
       try {
@@ -151,6 +213,9 @@ export class MacLiveSetHost {
       }
     };
     const prepared = await dialog("prepare");
+    if (prepared.prepared === false && ["cancelled", "notOpened"].includes(prepared.recovery?.status) && prepared.recovery.savePressed === false)
+      throw Object.assign(new Error(`Live Save As dialog: ${String(prepared.error).slice(0, 600)}`),
+        { saveAsRecovery: { status: prepared.recovery.status, savePressed: false } });
     if (prepared.prepared !== true || !Number.isInteger(prepared.windowId) || prepared.windowId < 1 || prepared.purpose !== "Save Live Set As:" ||
         typeof prepared.panelState?.name !== "string" || typeof prepared.panelState?.folder !== "string")
       throw new Error("Save As preparation did not identify its native window");
@@ -190,14 +255,18 @@ export class MacLiveSetHost {
 
   async open(appPath, path, { launch = false } = {}) {
     this.#requireMac();
-    const environment = launch && this.bridgeSocketPath ? ["--env", `ABLETON_MCP_BRIDGE_SOCKET=${this.bridgeSocketPath}`] : [];
+    const environment = launch ? Object.entries(this.bridgeEnvironment).flatMap(([name, value]) => ["--env", `${name}=${value}`]) : [];
     await this.run("/usr/bin/open", [...(launch ? ["-n"] : []), "-a", appPath, ...environment, path]);
   }
 
   async save(appPath) {
     this.#requireMac();
-    await this.run("/usr/bin/open", ["-a", appPath]);
-    await this.run("/usr/bin/osascript", ["-e", saveScript]);
+    const canonicalApp = await realpath(appPath);
+    const executable = await realpath(`${canonicalApp}/Contents/MacOS/Live`);
+    const processes = await this.runningProcesses();
+    if (processes.length !== 1 || processes[0].path !== executable)
+      throw new Error("Save requires exactly one running instance of the requested Live app");
+    await this.run("/usr/bin/osascript", ["-l", "JavaScript", "-e", saveMenuScript, JSON.stringify({ pid: processes[0].pid })]);
   }
 
   async observeSaveState(appPath, { signal } = {}) {

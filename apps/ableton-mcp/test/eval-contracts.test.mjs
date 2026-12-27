@@ -5,6 +5,7 @@ import { createRouter } from "../src/server.mjs";
 import { ToolService } from "../src/tool-service.mjs";
 import { toolContracts } from "../src/tool-contracts.mjs";
 import { validateToolResult } from "../src/tool-validation.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 test("guarded results require a complete plan or an explicit execution receipt", () => {
   const args = { expectedStateVersion: 1, tempo: 100 };
@@ -42,7 +43,7 @@ test("compact discovery cannot bypass full validation and invalid write receipts
     assert.equal(write.result.isError, true);
     assert.equal(write.result.structuredContent.error.outcome, "unknown");
     assert.equal(write.result.structuredContent.error.code, "INVALID_TOOL_RESULT");
-    const tools = (await route({ id: 3, method: "tools/list" })).result.tools;
+    const tools = (await listedTools(route));
     const schema = tools.find(tool => tool.name === "set_tempo").outputSchema;
     const validate = new Ajv({ strict: true }).compile(schema);
     assert.equal(validate(write.result.structuredContent), true, JSON.stringify(validate.errors));
@@ -69,7 +70,9 @@ test("scale names advertised by discovery resolve through the real service", asy
   const invalid = await route({ id: 2, method: "tools/call", params: {
     name: "get_live_scale_reference", arguments: { scaleName: "not-a-scale", rootNote: 0 }
   } });
-  assert.equal(invalid.error?.code, -32602);
+  assert.equal(invalid.error, undefined);
+  assert.equal(invalid.result.isError, true);
+  assert.match(invalid.result.content[0].text, /scaleName|invalid tool arguments/);
 });
 
 test("bundled reference results conform to their advertised output schemas", async () => {
@@ -107,7 +110,7 @@ test("tool output failures are explicit and leave subsequent requests usable", a
 });
 
 test("every advertised tool declares the extensible object result boundary", async () => {
-  for (const tool of (await createRouter({})({ id: 1, method: "tools/list" })).result.tools) {
+  for (const tool of (await listedTools(createRouter({})))) {
     assert.equal(tool.outputSchema?.type, "object", tool.name);
   }
   const reply = await createRouter({ call: async () => [] })({ id: 2, method: "tools/call",

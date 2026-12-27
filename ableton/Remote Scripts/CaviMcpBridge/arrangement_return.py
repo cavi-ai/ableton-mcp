@@ -3,10 +3,12 @@ import re
 import uuid
 
 try:
-    from .bridge import _track, _set_fingerprint, _arrangement_clip_record, _transport_recording_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _track, _set_fingerprint, _arrangement_clip_record
     from . import clip_hold
 except ImportError:
-    from bridge import _track, _set_fingerprint, _arrangement_clip_record, _transport_recording_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _track, _set_fingerprint, _arrangement_clip_record
     import clip_hold
 
 _contexts = {}
@@ -172,3 +174,7 @@ def complete(song, operation, version):
 
 def start(song, params, version):
     return complete(song, begin(song, params, version), version + 1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (source if method == "get_arrangement_return_source" else start)(song, params, state_version)

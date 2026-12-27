@@ -1,8 +1,27 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
-- Publish `@cavi-ai/ableton-mcp` to npm from each GitHub release with trusted publishing and provenance.
+### Upgrade and session changes
+
+- Requires Node.js 26 or newer. MCP stdio uses `@cavi-ai/mcp-core`, pinned to a GitHub commit in the published package. Request IDs must be strings or integers.
+- Removed production coordinator tools, the `producer` profile, workflow prompts, the `prompts` and `prompt` CLI commands, and `ABLETON_MCP_PRODUCER_CONFIG`.
+- `serve` defaults to the read-only `observe` slice. Select editing tools with `ABLETON_MCP_TOOL_SLICES`, `ABLETON_MCP_TOOLS`, or a tool profile. `ableton-mcp slices` lists the slices.
+- Update the npm package, reinstall CaviMcpBridge, restart Live, run `ableton-mcp doctor --json`, and reconnect your MCP client.
+
+### Live workflows
+
+- Save As, audio export, and the native MIDI picker work with a Live window on the current desktop without raising Live. `raise_live` explicitly brings Live forward and switches to its desktop. Save As can use Go to Folder for a folder outside the visible columns when Live is frontmost.
+- `get_live_dialog_state` reports blocking dialogs. `cancel_live_export_dialog` cancels a leftover export or save dialog, and `answer_live_recovery_prompt` handles Live's startup recovery prompt before the bridge loads.
+- Verified audio export moves the resulting file to the requested path and reports blocking dialogs or safe retry information. Ordinary saves outside a Project folder report when Save As is required. Outside-Project and older-version save prompts are cancelled in the background.
+- `import_midi_file` imports notes into an empty Session slot through the bridge. Use `route: "nativeDialog"` for Live's MIDI picker. The bridge route checks for non-note events, multiple note tracks or channels, overlapping notes, and SMPTE time before making changes.
+
+### Reliability
+
+- The Unix bridge limits client connections and frame sizes and bounds the work per Live update. Overlapping requests share a connection, which releases its slot once the requests finish. Unloading the Remote Script disconnects accepted clients.
+- `tools/list` paginates and adds examples from reads permitted in the selected session. Invalid tool arguments return an MCP tool error with the offending parameter, and `open_live_set` advertises an object input schema.
+- `doctor` compares the loaded Remote Script to the packaged files, including custom and symlinked installs.
+- Omnisphere catalog inventory decodes XML entities once, preserving escaped names.
 
 ## 0.4.0
 

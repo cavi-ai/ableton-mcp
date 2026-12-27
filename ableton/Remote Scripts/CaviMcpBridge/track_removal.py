@@ -3,11 +3,11 @@ import copy
 import re
 import uuid
 try:
-    from .bridge import _track_state_snapshot,_device_chain_snapshot,_undo_step,_set_fingerprint
+    from .live_helpers import _track_state_snapshot, _device_chain_snapshot, _undo_step, _set_fingerprint
     from .track_grouping import _material,_budget,_controls,_parent,_ancestors,_global,_sidechain_controls,_auxiliary_routing,_hash
     from .midi_note_removal import _flag
 except ImportError:
-    from bridge import _track_state_snapshot,_device_chain_snapshot,_undo_step,_set_fingerprint
+    from live_helpers import _track_state_snapshot, _device_chain_snapshot, _undo_step, _set_fingerprint
     from track_grouping import _material,_budget,_controls,_parent,_ancestors,_global,_sidechain_controls,_auxiliary_routing,_hash
     from midi_note_removal import _flag
 
@@ -191,3 +191,7 @@ def complete(song,operation,version):
 
 
 def remove(song,params,version):return _observe(song,begin(song,params,version),version+1)[0]
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song,params,state_version) if method == 'get_track_removal_context' else remove(song,params,state_version)

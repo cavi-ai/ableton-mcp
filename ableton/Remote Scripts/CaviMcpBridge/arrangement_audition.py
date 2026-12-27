@@ -4,9 +4,11 @@ import re
 import uuid
 
 try:
-    from .bridge import _track, _track_record, _arrangement_clip_record, _set_fingerprint, _transport_recording_context
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _track, _track_record, _arrangement_clip_record, _set_fingerprint
 except ImportError:
-    from bridge import _track, _track_record, _arrangement_clip_record, _set_fingerprint, _transport_recording_context
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _track, _track_record, _arrangement_clip_record, _set_fingerprint
 
 _document = (None, None)
 
@@ -146,3 +148,7 @@ def complete(song, operation, version):
 
 def start(song, params, version):
     return complete(song, begin(song, params, version), version + 1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (source if method == "get_arrangement_audition_source" else start)(song, params, state_version)

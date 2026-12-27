@@ -4,9 +4,9 @@ import re
 import uuid
 
 try:
-    from .bridge import _device_owner, _device, _set_fingerprint, _track_type, _parameter_automation_state, _undo_step
+    from .live_helpers import _device_owner, _device, _set_fingerprint, _track_type, _parameter_automation_state, _undo_step
 except ImportError:
-    from bridge import _device_owner, _device, _set_fingerprint, _track_type, _parameter_automation_state, _undo_step
+    from live_helpers import _device_owner, _device, _set_fingerprint, _track_type, _parameter_automation_state, _undo_step
 
 _song = None
 _identities = {}
@@ -170,3 +170,7 @@ def complete(song, operation, version):
 
 def apply(song, params, version):
     return complete(song, begin(song, params, version), version + 1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == 'get_parameter_automation_context' else apply)(song, params, state_version)

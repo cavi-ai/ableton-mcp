@@ -3,8 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {ToolService} from "../src/tool-service.mjs";
 import {validateToolArguments} from "../src/tool-validation.mjs";
-import {getPrompt} from "../src/prompts.mjs";
 import {createRouter} from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={trackId:"track-0",sendId:"send-0",returnTrackId:"return-0",sendDb:-12,expectedStateVersion:3};
 
@@ -24,7 +24,7 @@ test("send dB plans bind native identity, current gain and the selected Return w
   await assert.rejects(service.call("set_track_send_db",confirmed));assert.equal(writes,1);
 });
 
-test("send dB contract and mix workflow preserve named destinations and unsupported-state boundaries",async()=>{
+test("send dB contract preserves named destinations and unsupported-state boundaries",async()=>{
   assert.equal(validateToolArguments("set_track_send_db",args).sendDb,-12);
   assert.equal(validateToolArguments("set_track_send_db",{...args,sendDb:"-inf"}).sendDb,"-inf");
   assert.throws(()=>validateToolArguments("set_track_send_db",{...args,sendDb:"-12"}));
@@ -32,15 +32,13 @@ test("send dB contract and mix workflow preserve named destinations and unsuppor
   for(const input of [{...args,sendId:"send-00"},{...args,returnTrackId:"return-1"},{...args,sendDb:Infinity}]){
     await assert.rejects(service.call("set_track_send_db",input),/canonical|same|finite/);
   }
-  const text=getPrompt("balance-mix",{request:"Raise the piano's Reverb send by 2 dB"}).messages[0].content.text;
-  for(const phrase of ["set_track_send_db","returnTrackId","silent send","automation","pre/post","manual edits"])assert.ok(text.includes(phrase),phrase);
 });
 
 test("send dB tool is callable only in the all profile",async()=>{
   const calls=[],service={call:async(name,input)=>{calls.push({name,input});return plannedResult();}};
   const all=createRouter(service),core=createRouter(service,{toolProfile:"core"});
-  assert.ok((await all({id:1,method:"tools/list"})).result.tools.some(t=>t.name==="set_track_send_db"));
-  assert.ok(!(await core({id:2,method:"tools/list"})).result.tools.some(t=>t.name==="set_track_send_db"));
+  assert.ok((await listedTools(all)).some(t=>t.name==="set_track_send_db"));
+  assert.ok(!(await listedTools(core)).some(t=>t.name==="set_track_send_db"));
   assert.equal((await all({id:3,method:"tools/call",params:{name:"set_track_send_db",arguments:args}})).result.structuredContent.dryRun,true);
   assert.equal((await core({id:4,method:"tools/call",params:{name:"set_track_send_db",arguments:args}})).error.code,-32601);
   assert.equal(calls.length,1);

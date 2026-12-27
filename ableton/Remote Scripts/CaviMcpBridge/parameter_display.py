@@ -6,9 +6,9 @@ import re
 import uuid
 
 try:
-    from .bridge import _device, _device_owner, _parameter_record, _parameter_automation_state, _set_fingerprint, _undo_step
+    from .live_helpers import _device, _device_owner, _parameter_record, _parameter_automation_state, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _device, _device_owner, _parameter_record, _parameter_automation_state, _set_fingerprint, _undo_step
+    from live_helpers import _device, _device_owner, _parameter_record, _parameter_automation_state, _set_fingerprint, _undo_step
 
 _song = None
 _identities = {}
@@ -171,3 +171,7 @@ def apply(song, params, version):
             "parameterId": params["parameterId"], "changed": changed, "verified": True, "parameter": observed[index],
             "dependentChanges": [{"before": old, "after": new} for position, (old, new) in enumerate(zip(previous, observed))
                                  if position != index and old != new]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (source if method == "get_device_parameter_display_context" else apply)(song, params, state_version)

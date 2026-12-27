@@ -2,9 +2,11 @@
 import math
 import uuid
 try:
-    from .bridge import _transport_recording_context, _undo_step
+    from .transport_recording_context import read as _transport_recording_context
+    from .live_helpers import _undo_step
 except ImportError:
-    from bridge import _transport_recording_context, _undo_step
+    from transport_recording_context import read as _transport_recording_context
+    from live_helpers import _undo_step
 
 _binding = None
 _token = None
@@ -172,3 +174,7 @@ def complete(song, operation, version):
 
 def seek(song, params, version):
     return complete(song, begin(song, params, version), version+1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_transport_seek_context" else seek)(song, params, state_version)

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
-import {getProducerWorkflow} from '../src/prompts.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 function fixture(){
   const source={stateVersion:3,identityToken:'native-tail',startBeats:64,endBeats:96,controls:{arms:[false]},arrangement:[]};
@@ -46,18 +46,10 @@ test('reconnect lists recordings and stop confirmation excludes advancing clip e
 });
 
 test('Session capture tools are all-profile and validate cancellation before writes',async()=>{
-  const f=fixture(),router=createRouter(f.service),all=(await router({id:1,method:'tools/list'})).result.tools;
+  const f=fixture(),router=createRouter(f.service),all=(await listedTools(router));
   assert.equal(all.find(t=>t.name==='get_session_arrangement_recording').annotations.readOnlyHint,true);
   const core=createRouter(f.service,{toolProfile:'core'});
-  assert.ok(!(await core({id:2,method:'tools/list'})).result.tools.some(t=>t.name==='record_session_arrangement'));
+  assert.ok(!(await listedTools(core)).some(t=>t.name==='record_session_arrangement'));
   const response=await router({id:3,method:'tools/call',params:{name:'finish_session_arrangement_recording',arguments:{recordingId:'retained',cancel:'true',expectedStateVersion:4}}});
-  assert.equal(response.error.code,-32602);
-});
-
-test('performance workflow distinguishes captured Session choices from input recording and exact timing',()=>{
-  const result=getProducerWorkflow({workflow:'record-session-arrangement',arguments:{request:'Perform the intro and chorus scenes into a new Arrangement passage',mode:'autonomous'}});
-  const text=result.messages[0].content.text;
-  for(const term of ['record_session_arrangement','get_session_arrangement_recording','finish_session_arrangement_recording','append','manual edits','recordingId','return_tracks_to_arrangement','automation'])assert.ok(text.includes(term),term);
-  assert.match(text,/never replay/i);assert.match(text,/not.*sample|not.*exact/i);
-  assert.throws(()=>getProducerWorkflow({workflow:'record-session-arrangement',arguments:{request:'Jam',mode:'unknown'}}),/mode/);
+  assert.equal(response.error,undefined);assert.equal(response.result.isError,true);assert.match(response.result.content[0].text,/invalid tool arguments/);
 });

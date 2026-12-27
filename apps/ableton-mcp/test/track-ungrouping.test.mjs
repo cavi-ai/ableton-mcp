@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 import {ToolService} from '../src/tool-service.mjs';
 import {createRouter} from '../src/server.mjs';
-import {getPrompt} from '../src/prompts.mjs';
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const args={groupTrackId:'track-2',expectedStateVersion:3,expectedSetFingerprint:'set'};
 function fixture(){
@@ -47,10 +47,20 @@ test('uncertain Ungroup replies preserve observed state without replay or automa
  assert.equal((await f.service.call('get_track_ungrouping_status',{ungroupingId:'handle'})).ungroupVerified,true);
 });
 test('incomplete member receipts, wrong identities or version advances never verify',async()=>{
- for(const corrupt of [r=>r.members.pop(),r=>r.members[0].sourceTrackId='track-8',r=>delete r.materialPreserved,r=>r.groupRemoved=false,r=>r.stateVersion=3,r=>r.stateVersion=5]){
+ for(const corrupt of [r=>r.members.pop(),r=>r.members[0].sourceTrackId='track-8',r=>r.removedGroupId='track-5',r=>r.stateVersion=3,r=>r.stateVersion=5]){
   const f=fixture(),request=f.bridge.request;f.bridge.request=async(...a)=>{const r=await request(...a);if(a[0]==='get_track_ungrouping_status'&&r.ungroupVerified)corrupt(r);return r;};
   const p=await f.service.call('ungroup_tracks',args);assert.equal((await execute(f,p)).ungroupVerified,false);
  }
+});
+test('a verified Ungroup receipt missing members or the removed Group requires inspection',async()=>{
+ for(const corrupt of [r=>delete r.members,r=>delete r.removedGroupId,r=>r.members[0]=null]){
+  const f=fixture(),request=f.bridge.request;f.bridge.request=async(...a)=>{const r=await request(...a);if(a[0]==='get_track_ungrouping_status'&&r.ungroupVerified)corrupt(r);return r;};
+  const p=await f.service.call('ungroup_tracks',args),r=await execute(f,p);assert.equal(r.ungroupVerified,false);assert.equal(r.observed.inspectionRequired,true);assert.equal(r.observed.bridgeReportedUngroupVerified,true);
+ }
+});
+test('a verified Ungroup receipt is trusted without re-deriving member track IDs',async()=>{
+ const f=fixture(),request=f.bridge.request;let receipt;f.bridge.request=async(...a)=>{const r=await request(...a);if(a[0]==='get_track_ungrouping_status'&&r.ungroupVerified){r.members[0].trackId='track-10';r.members[1].trackId='track-11';delete r.expectedMemberCount;receipt=structuredClone(r);}return r;};
+ const p=await f.service.call('ungroup_tracks',args),r=await execute(f,p);assert.equal(r.ungroupVerified,true);assert.deepEqual(r.observed,receipt);
 });
 test('missing device-loss evidence or inconsistent visible target data refuses all UI actions',async()=>{
  for(const corrupt of [r=>delete r.hasGroupDevices,r=>delete r.removedGroup.devices,r=>r.targets[0].visibleIndex=99,r=>r.visibleTracks[1].trackId='track-9']){
@@ -59,14 +69,10 @@ test('missing device-loss evidence or inconsistent visible target data refuses a
  }
 });
 test('ungrouping stays outside core and carries a destructive annotation',async()=>{
- const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),listed=(await all({id:1,method:'tools/list'})).result.tools;
+ const f=fixture(),all=createRouter(f.service),core=createRouter(f.service,{toolProfile:'core'}),listed=(await listedTools(all));
  assert.equal(listed.find(t=>t.name==='ungroup_tracks').annotations.destructiveHint,true);
  assert.equal(listed.find(t=>t.name==='get_track_ungrouping_status').annotations.readOnlyHint,true);
  assert.equal((await core({id:2,method:'tools/call',params:{name:'ungroup_tracks',arguments:args}})).error.code,-32601);
-});
-test('ungrouping workflow discloses removed processing and refreshes shifted identities',()=>{
- const text=getPrompt('ungroup-session-tracks',{request:'Ungroup the Synth bus'}).messages[0].content.text;
- for(const value of ['Ungroup the Synth bus','ungroup_tracks','get_track_ungrouping_status','allowContent','ungroupingId','routing','track IDs','hidden'])assert.ok(text.includes(value),value);
 });
 test('Group header resolution binds the entire visible native order and literal label variants',async()=>{
  const scope={};runInNewContext(await readFile(new URL('../src/live-track-grouping.js',import.meta.url),'utf8'),scope);

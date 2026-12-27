@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, symlink, mkdir, writeFile, readFile, stat, rm } from "node:fs/promises";
+import { mkdtemp, symlink, mkdir, writeFile, readFile, readdir, realpath, stat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseCli, runCli } from "../src/cli.mjs";
-import { isMainModule } from "../src/paths.mjs";
+import { isMainModule, PACKAGE_VERSION } from "../src/paths.mjs";
 import { ToolService } from "../src/tool-service.mjs";
 
 test("CLI validation preserves real guarded confirmation execution", async () => {
@@ -136,7 +136,7 @@ test("doctor rejects a stale bridge handshake", async () => {
     stdout: () => {}
   });
   assert.equal(result.ok, false);
-  assert.equal(result.bridge.reason, "outdated bridge: expected 0.4.0");
+  assert.equal(result.bridge.reason, `outdated bridge: expected ${PACKAGE_VERSION}`);
 });
 
 test('doctor cannot report health when a failed probe provides no error message',async()=>{
@@ -151,6 +151,8 @@ test('doctor cannot report health when a failed probe provides no error message'
 });
 
 test("doctor exposes a stale bundled Remote Script beside a current User Library copy", async () => {
+  const packagedRemoteScriptFiles = (await readdir(fileURLToPath(new URL("../../../ableton/Remote Scripts/CaviMcpBridge", import.meta.url))))
+    .filter(name => name !== "tests" && name !== "__pycache__" && !name.startsWith(".") && !name.endsWith(".pyc")).sort();
   const root = await mkdtemp(join(tmpdir(), "ableton-mcp-copies-"));
   const sourceRoot = join(root, "source");
   const home = join(root, "home");
@@ -161,7 +163,7 @@ test("doctor exposes a stale bundled Remote Script beside a current User Library
   try {
     for (const directory of [source, userCopy, bundledCopy]) await mkdir(directory, { recursive: true });
     for (const staleFile of ["capabilities.json", "midi_time_scaling.py", "return_removal.py", "session_arrangement.py", "session_overdub.py", "simpler_sample.py", "track_copy.py"]) {
-      for (const name of ["__init__.py", "arrangement_audio.py", "arrangement_audition.py", "arrangement_copy.py", "arrangement_creation.py", "arrangement_move.py", "arrangement_recording.py", "arrangement_return.py", "arrangement_section.py", "audio_capture.py", "audio_export.py", "audio_midi_sketch.py", "audio_reverse.py", "beat_repeat_fill.py", "bridge.py", "browser_load.py", "browser_preview.py", "capabilities.json", "clip_duplication.py", "clip_entry.py", "clip_envelope.py", "clip_hold.py", "clip_launch.py", "clip_loop_edit.py", "clip_mute.py", "clip_names.py", "clip_removal.py", "crossfader.py", "cue_jump.py", "device_ab.py", "device_bypass.py", "device_preset.py", "instrument_comparison.py", "live_navigation.py", "looper_export.py", "manual_override.py", "master_mixer.py", "midi_capture.py", "midi_clip_markers.py", "midi_crop.py", "midi_export.py", "midi_import.py", "midi_insertion.py", "midi_note_edit.py", "midi_note_removal.py", "midi_note_selection.py", "midi_retrograde.py", "midi_time_scaling.py", "object_colors.py", "panning.py", "parameter_automation.py", "parameter_display.py", "protocol.py", "rack_performance.py", "recording_setup.py", "return_mixer.py", "return_removal.py", "scene_capture.py", "scene_duplication.py", "scene_removal.py", "selected_control.py", "session_arrangement.py", "session_names.py", "session_overdub.py", "session_recording.py", "sidechain_routing.py", "signal_activity.py", "simpler_sample.py", "take_lanes.py", "track_arming.py", "track_bounce.py", "track_copy.py", "track_freeze.py", "track_grouping.py", "track_mixer.py", "track_removal.py", "track_routing.py", "track_send.py", "track_volume.py", "transport_seek.py"]) {
+      for (const name of packagedRemoteScriptFiles) {
         await writeFile(join(source, name), `${name}: current`);
         await writeFile(join(userCopy, name), `${name}: current`);
         await writeFile(join(bundledCopy, name), name === staleFile ? `${name}: stale` : `${name}: current`);
@@ -176,7 +178,43 @@ test("doctor exposes a stale bundled Remote Script beside a current User Library
       ]);
       assert.equal(result.bridge.scriptDirectory, bundledCopy);
     }
+    const capabilities = JSON.parse(await readFile(fileURLToPath(new URL("../../../ableton/Remote Scripts/CaviMcpBridge/capabilities.json", import.meta.url)), "utf8"));
+    const stale = await runCli(["doctor", "--json"], {
+      home, applicationsRoot, sourceRoot, platform: "darwin",
+      bridgeProbe: async () => ({ bridgeVersion: PACKAGE_VERSION, capabilities, scriptDirectory: bundledCopy }), stdout: () => {}
+    });
+    assert.equal(stale.ok, false);
+    assert.match(stale.bridge.reason, /Remote Script files differ from package/);
+    assert.equal(stale.bridge.scriptDirectory, bundledCopy);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("doctor checks the loaded copy outside the default roots and through a User Library alias", async t => {
+  const root = await mkdtemp(join(tmpdir(), "ableton-mcp-custom-copy-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const home = join(root, "home");
+  const destination = join(root, "Custom Remote Scripts");
+  const dependencies = { home, platform: "darwin", applicationsRoot: join(root, "Applications"), stdout: () => {} };
+  const installed = await runCli(["install", "--destination", destination], dependencies);
+  const scriptDirectory = await realpath(installed.destination);
+  const capabilities = JSON.parse(await readFile(join(scriptDirectory, "capabilities.json"), "utf8"));
+  const doctor = () => runCli(["doctor", "--json"], { ...dependencies,
+    bridgeProbe: async () => ({ bridgeVersion: PACKAGE_VERSION, capabilities, scriptDirectory }) });
+
+  assert.equal((await doctor()).ok, true);
+  await writeFile(join(scriptDirectory, "bridge.py"), "stale bridge\n");
+  const stale = await doctor();
+  assert.equal(stale.ok, false);
+  assert.match(stale.bridge.reason, /Remote Script files differ from package: bridge\.py/);
+  assert.deepEqual(stale.remoteScriptCopies, [{ path: scriptDirectory, matchesPackagedFiles: false, differingFiles: ["bridge.py"] }]);
+
+  const library = join(home, "Music", "Ableton", "User Library");
+  await mkdir(library, { recursive: true });
+  await symlink(destination, join(library, "Remote Scripts"), "dir");
+  const aliased = await doctor();
+  assert.equal(aliased.ok, false);
+  assert.deepEqual(aliased.remoteScriptCopies, [{ ...stale.remoteScriptCopies[0],
+    path: join(library, "Remote Scripts", "CaviMcpBridge") }]);
 });
 
 test("uninstall removes only the named CaviMcpBridge directory", async () => {
@@ -224,16 +262,13 @@ test("call and resource expose the MCP service through the CLI", async () => {
   assert.equal(JSON.parse(output[0]).tracks.length, 0);
 });
 
-test("prompts commands render templates without opening a runtime", async () => {
+test("prompt commands are removed and print help without opening a runtime", async () => {
   const opened = [];
   const runtimeFactory = () => { opened.push(true); return { close() {} }; };
-  const output = [];
-  const listed = await runCli(["prompts", "--json"], { runtimeFactory, stdout: (line) => output.push(line) });
-  assert.equal(listed.prompts.length, 89);
-  const rendered = await runCli(["prompt", "produce-drum-pattern", "--args", '{"trackId":"track-3"}', "--json"],
-    { runtimeFactory, stdout: () => {} });
-  assert.match(rendered.messages[0].content.text, /track-3/);
-  await assert.rejects(() => runCli(["prompt", "produce-drum-pattern"], { runtimeFactory, stdout: () => {} }), /missing required prompt argument/);
-  await assert.rejects(() => runCli(["prompt"], { runtimeFactory, stdout: () => {} }), /requires a template name/);
+  for (const argv of [["prompts", "--json"], ["prompt", "produce-drum-pattern", "--json"]]) {
+    const result = await runCli(argv, { runtimeFactory, stdout: () => {} });
+    assert.equal(result.usage, "ableton-mcp <command> [--json]");
+    assert.equal(result.commands.includes("prompts") || result.commands.includes("prompt"), false);
+  }
   assert.deepEqual(opened, []);
 });

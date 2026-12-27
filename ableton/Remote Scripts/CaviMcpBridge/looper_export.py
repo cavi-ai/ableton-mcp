@@ -4,9 +4,9 @@ import re
 import uuid
 
 try:
-    from .bridge import _device, _device_owner, _clip_slot, _parameter_record, _audio_clip_state, _set_fingerprint, _undo_step
+    from .live_helpers import _device, _device_owner, _clip_slot, _parameter_record, _audio_clip_state, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _device, _device_owner, _clip_slot, _parameter_record, _audio_clip_state, _set_fingerprint, _undo_step
+    from live_helpers import _device, _device_owner, _clip_slot, _parameter_record, _audio_clip_state, _set_fingerprint, _undo_step
 
 _song = None
 _identities = {}
@@ -112,3 +112,7 @@ def export(song, params, version):
     except Exception as error:
         result['verificationError'] = '%s; inspect the Looper and destination before retrying; partial material is retained' % error
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_looper_export_context" else export)(song, params, state_version)

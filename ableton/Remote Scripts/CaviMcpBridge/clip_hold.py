@@ -4,10 +4,10 @@ import time
 import uuid
 
 try:
-    from .bridge import _clip_timing, _enum_record, _set_fingerprint, SONG_QUANTIZATION_NAMES
+    from .live_helpers import _clip_timing, _enum_record, _set_fingerprint, SONG_QUANTIZATION_NAMES
     from .clip_launch import objects
 except ImportError:
-    from bridge import _clip_timing, _enum_record, _set_fingerprint, SONG_QUANTIZATION_NAMES
+    from live_helpers import _clip_timing, _enum_record, _set_fingerprint, SONG_QUANTIZATION_NAMES
     from clip_launch import objects
 
 _holds = {}
@@ -215,3 +215,8 @@ def finish(song, params, version):
     result = {**read(song, params, version + 1), 'handleReleased': True}
     del _holds[params['holdId']]
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return {"get_session_clip_hold_source": source, "hold_session_clip": start,
+            "get_session_clip_hold": read, "finish_session_clip_hold": finish}[method](song, params, state_version)

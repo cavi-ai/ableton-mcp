@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { enrichArrangementSection } from "../src/arrangement-section.mjs";
 import { ToolService } from "../src/tool-service.mjs";
 import { createRouter } from "../src/server.mjs";
+import { listedTools } from "./fixtures/list-tools.mjs";
 
 const note = (pitch,start,duration=1,mute=false) => ({pitch,start,duration,mute});
 const part = (notes,extra={}) => ({trackId:"track-0",clipId:"track-0:arrangement-clip-0",status:"available",
@@ -48,7 +49,7 @@ test("invalid timings, expansion bounds and malformed notes fail instead of samp
 
 test("section tool is read-only, all-profile, strictly validated and uses one native observation", async () => {
   const calls=[],service=new ToolService({bridge:{request:async(name,args)=>{calls.push([name,args]);return snapshot([part([note(36,2)])]);}}});
-  const route=createRouter(service),tools=(await route({id:1,method:"tools/list"})).result.tools;
+  const route=createRouter(service),tools=(await listedTools(route));
   assert.equal(tools.find(t=>t.name==="analyze_arrangement_section")?.annotations.readOnlyHint,true);
   calls.length=0;
   const args={startBeats:16,endBeats:28,trackIds:["track-0"]};

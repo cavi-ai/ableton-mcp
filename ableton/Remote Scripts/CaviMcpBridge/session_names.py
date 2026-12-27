@@ -2,9 +2,9 @@
 import re
 import uuid
 try:
-    from .bridge import _undo_step
+    from .live_helpers import _undo_step
 except ImportError:
-    from bridge import _undo_step
+    from live_helpers import _undo_step
 
 _song = None
 _identities = {}
@@ -106,3 +106,7 @@ def rename(song, params, version):
     except Exception as failure:
         result["observationError"] = (str(failure) or failure.__class__.__name__)[:600]
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_session_object_name_context" else rename)(song, params, state_version)

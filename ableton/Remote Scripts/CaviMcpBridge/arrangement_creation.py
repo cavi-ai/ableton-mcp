@@ -3,9 +3,9 @@ import math
 import re
 import uuid
 try:
-    from .bridge import _track, _arrangement_clip_record, _arrangement_clips, _clip_timing, _midi_note_record, _new_midi_note, _set_fingerprint, _undo_step
+    from .live_helpers import _track, _arrangement_clip_record, _arrangement_clips, _clip_timing, _midi_note_record, _new_midi_note, _set_fingerprint, _undo_step
 except ImportError:
-    from bridge import _track, _arrangement_clip_record, _arrangement_clips, _clip_timing, _midi_note_record, _new_midi_note, _set_fingerprint, _undo_step
+    from live_helpers import _track, _arrangement_clip_record, _arrangement_clips, _clip_timing, _midi_note_record, _new_midi_note, _set_fingerprint, _undo_step
 
 _song = None
 _identities = {}
@@ -162,3 +162,7 @@ def create(song, params, version):
                 "observedNotes": actual, "observedTiming": timing, "error": error if verified or error else "new clip readback did not match"}
     except Exception as failure:
         return {**result, "observationError": (str(failure) or failure.__class__.__name__)[:600]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (target if request["method"] == "get_arrangement_creation_target" else create)(song, request.get("params", {}), state_version)

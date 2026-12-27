@@ -5,9 +5,9 @@ import time
 import uuid
 
 try:
-    from .bridge import _set_fingerprint, _routing_option, _current_routing_option, _undo_step
+    from .live_helpers import _set_fingerprint, _routing_option, _current_routing_option, _undo_step
 except ImportError:
-    from bridge import _set_fingerprint, _routing_option, _current_routing_option, _undo_step
+    from live_helpers import _set_fingerprint, _routing_option, _current_routing_option, _undo_step
 
 _captures = {}
 _document = (None, None)
@@ -307,3 +307,8 @@ def finish(song, params, version):
     result = {**read(song, params, version + 1), "captureActive": False}
     del _captures[params["captureId"]]
     return result
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return {"get_audio_capture_source": source, "capture_live_audio": start,
+            "get_live_audio_capture": read, "finish_live_audio_capture": finish}[method](song, params, state_version)

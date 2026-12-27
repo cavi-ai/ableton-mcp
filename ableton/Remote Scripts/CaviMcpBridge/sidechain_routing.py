@@ -4,11 +4,11 @@ import uuid
 try:
     from . import parameter_automation, track_arming
     from .clip_mute import _flag
-    from .bridge import _device_sidechain_routing, _track_routing, _return_routing, _routing_option, _undo_step
+    from .live_helpers import _device_sidechain_routing, _track_routing, _return_routing, _routing_option, _undo_step
 except ImportError:
     import parameter_automation, track_arming
     from clip_mute import _flag
-    from bridge import _device_sidechain_routing, _track_routing, _return_routing, _routing_option, _undo_step
+    from live_helpers import _device_sidechain_routing, _track_routing, _return_routing, _routing_option, _undo_step
 
 _song = None
 _identities = {}
@@ -147,3 +147,7 @@ def complete(song, operation, version):
 
 def apply(song, params, version):
     return complete(song,begin(song,params,version),version+1)
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return (context if method == "get_device_sidechain_edit_context" else apply)(song, params, state_version)

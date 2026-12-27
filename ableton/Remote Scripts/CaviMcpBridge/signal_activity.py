@@ -100,9 +100,9 @@ def _track_record(track_id, track):
 
 def snapshot(song, params, state_version):
     try:
-        from .bridge import _device_owner
+        from .live_helpers import _device_owner
     except ImportError:
-        from bridge import _device_owner
+        from live_helpers import _device_owner
     batch = "trackIds" in params
     if batch:
         ids = params["trackIds"]
@@ -126,3 +126,7 @@ def snapshot(song, params, state_version):
             _device_owner(song,track_id)[1] != owner for track_id,owner in owners):
         raise ValueError('native track layout changed during signal snapshot; read again')
     return {**common, "tracks": records} if batch else {**common, **records[0]}
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return snapshot(song, params, state_version)

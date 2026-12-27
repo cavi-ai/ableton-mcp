@@ -15,7 +15,7 @@ After [installing](installation.md), point the client at `ableton-mcp serve`:
 }
 ```
 
-The server speaks MCP over stdio. It publishes tools, resources and prompts.
+The server speaks MCP over stdio. This entry defaults to the read-only `observe` slice. To let the assistant change tempo, add `"env": { "ABLETON_MCP_TOOL_SLICES": "observe,transport" }` to the server entry and reconnect the client. [Sliced agent sessions](../guides/session-slices.md)
 
 ## Try it from the shell
 

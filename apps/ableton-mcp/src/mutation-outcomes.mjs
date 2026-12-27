@@ -67,12 +67,16 @@ declare(["exportVerified"], "export_midi_clip export_audio_mix export_audio_trac
 declare(["presetSaveVerified"], "save_native_device_preset");
 declare(["sampleCollectionVerified"], "collect_project_media");
 declare(["opened"], "open_live_set");
+declare(["dismissed"], "answer_live_recovery_prompt");
+declare(["cancelled"], "cancel_live_export_dialog");
+declare(["raised"], "raise_live");
 declare(["saved"], "save_live_set");
 declare(["sessionRecordVerified", "scopeVerified"], "set_session_midi_overdub");
 for (const fields of Object.values(mutationOutcomeContracts)) Object.freeze(fields);
 Object.freeze(mutationOutcomeContracts);
 
 const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const stampedOutcomes = new WeakMap();
 const at = (value, path) => path.split(".").reduce((item, key) => record(item) ? item[key] : undefined, value);
 const layers = value => [value, value?.observed].filter(record);
 const has = (value, key, expected) => layers(value).some(item => at(item, key) === expected);
@@ -141,7 +145,16 @@ export function classifyMutationOutcome(name, args, value) {
   return receipt("applied", "execution_receipt", evidence);
 }
 
+// The stamp belongs to the object the tool returned. A wrapper is a different object.
+export function stampedMutationOutcome(value) {
+  return stampedOutcomes.get(value);
+}
+
+// Declared Live tools that run before a bridge exists, such as launch, have no stateVersion guard.
 export function withMutationOutcome(name, args, value) {
-  if (args.dryRun !== false || !Number.isInteger(args.expectedStateVersion)) return value;
-  return { ...value, operationOutcome: classifyMutationOutcome(name, args, value) };
+  if (args.dryRun !== false || !Number.isInteger(args.expectedStateVersion) && !Object.hasOwn(mutationOutcomeContracts, name)) return value;
+  const operationOutcome = classifyMutationOutcome(name, args, value);
+  const stamped = { ...value, operationOutcome };
+  stampedOutcomes.set(stamped, operationOutcome);
+  return stamped;
 }

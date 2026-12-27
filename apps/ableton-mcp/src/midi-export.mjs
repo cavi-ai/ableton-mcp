@@ -4,13 +4,8 @@ import {constants} from 'node:fs';
 import {createHash} from 'node:crypto';
 
 const maxBytes=8*1024*1024;
-export function inspectMidiBytes(bytes){
-  if(!Buffer.isBuffer(bytes)||bytes.length<26||bytes.length>maxBytes||bytes.toString('ascii',0,4)!=='MThd'||bytes.readUInt32BE(4)!==6)throw Error('unsupported or incomplete MIDI header');
-  const format=bytes.readUInt16BE(8),tracks=bytes.readUInt16BE(10),division=bytes.readUInt16BE(12);
-  if(format!==0||tracks!==1||!division||division&0x8000)throw Error('native MIDI verification requires SMF0 with a positive beat division');
-  if(bytes.toString('ascii',14,18)!=='MTrk'||bytes.readUInt32BE(18)!==bytes.length-22)throw Error('MIDI track coverage is incomplete or has trailing bytes');
-  let midi;try{midi=parseMidi(bytes);}catch(error){throw Error('MIDI event parsing failed: '+String(error.message??error));}
-  const events=midi.tracks[0];if(events.length>1000000||events.at(-1)?.type!=='endOfTrack'||events.filter(e=>e.type==='endOfTrack').length!==1)throw Error('MIDI track must have one final end marker');
+// Pairs note-ons with note-offs first in, first out per channel and pitch.
+export function pairMidiTrackNotes(events,division){
   let tick=0,unmatchedNoteOffs=0;const active=new Map(),notes=[],eventCounts={};
   for(const e of events){
     if(!Number.isSafeInteger(e.deltaTime)||e.deltaTime<0||!Number.isSafeInteger(tick+=e.deltaTime))throw Error('MIDI event time is invalid');
@@ -21,9 +16,19 @@ export function inspectMidiBytes(bytes){
     if(e.type==='noteOn'&&e.velocity>0){queue.push({channel:e.channel,pitch:e.noteNumber,startTick:tick,velocity:e.velocity});active.set(key,queue);}
     else{const start=queue.shift();if(!start){unmatchedNoteOffs++;continue;}notes.push({channel:start.channel,pitch:start.pitch,start:start.startTick/division,duration:(tick-start.startTick)/division,velocity:start.velocity,releaseVelocity:e.velocity});}
   }
-  if([...active.values()].some(q=>q.length))throw Error('MIDI export contains incomplete note durations');
+  return {endTicks:tick,notes,eventCounts,unmatchedNoteOffs,incomplete:[...active.values()].some(q=>q.length)};
+}
+export function inspectMidiBytes(bytes){
+  if(!Buffer.isBuffer(bytes)||bytes.length<26||bytes.length>maxBytes||bytes.toString('ascii',0,4)!=='MThd'||bytes.readUInt32BE(4)!==6)throw Error('unsupported or incomplete MIDI header');
+  const format=bytes.readUInt16BE(8),tracks=bytes.readUInt16BE(10),division=bytes.readUInt16BE(12);
+  if(format!==0||tracks!==1||!division||division&0x8000)throw Error('native MIDI verification requires SMF0 with a positive beat division');
+  if(bytes.toString('ascii',14,18)!=='MTrk'||bytes.readUInt32BE(18)!==bytes.length-22)throw Error('MIDI track coverage is incomplete or has trailing bytes');
+  let midi;try{midi=parseMidi(bytes);}catch(error){throw Error('MIDI event parsing failed: '+String(error.message??error));}
+  const events=midi.tracks[0];if(events.length>1000000||events.at(-1)?.type!=='endOfTrack'||events.filter(e=>e.type==='endOfTrack').length!==1)throw Error('MIDI track must have one final end marker');
+  const {endTicks,notes,eventCounts,unmatchedNoteOffs,incomplete}=pairMidiTrackNotes(events,division);
+  if(incomplete)throw Error('MIDI export contains incomplete note durations');
   notes.sort((a,b)=>a.start-b.start||a.pitch-b.pitch||a.channel-b.channel||a.duration-b.duration);
-  return {format,ticksPerBeat:division,endBeats:tick/division,notes,eventCounts,unmatchedNoteOffs,
+  return {format,ticksPerBeat:division,endBeats:endTicks/division,notes,eventCounts,unmatchedNoteOffs,
     limitation:'SMF structure and stored MIDI events only; channel/pitch pairing cannot recover Live note identities, hidden expression, random behavior, instruments or audible equivalence.'};
 }
 
@@ -41,6 +46,7 @@ export async function verifyMidiArtifact(path,{signal}={}){
 }
 
 import {hashPlan} from './confirmation-store.mjs';
+import {beginGuardedWrite} from './guarded-write.mjs';
 import {requestSignal} from './request-context.mjs';
 
 export function compareMidiNotes(artifact,source){
@@ -61,8 +67,7 @@ export async function saveMidiClip(bridge,confirmations,host,args){
   if(before.stateVersion!==args.expectedStateVersion)throw Error('MIDI export source state changed');
   const destination=await host.destination(args.path,before,{signal:requestSignal()}),plan={method:'export_midi_clip',before,destination,
     warning:'Selects the exact clip and changes focus, then uses native Export MIDI Clip to create a new .mid file. Refuses overwrites. Native export can include notes outside loop/playback markers and omit muted notes; Live currently quantizes exported timing to 96 ticks per beat. Does not render MIDI effects or instruments, save the Set, preserve Live loop/probability/velocity-deviation controls or prove MPE/controller/audible equivalence. Unknown saves are never replayed, undone or deleted.'};
-  if(args.dryRun!==false)return {dryRun:true,plan,confirmation:confirmations.issue(plan)};
-  if(args.planHash!==hashPlan(plan))throw Error('MIDI export confirmation context changed');confirmations.consume(args.confirmationToken,args.planHash);
+  const reply=beginGuardedWrite(confirmations,plan,args,{mismatch:'MIDI export confirmation context changed'});if(reply)return reply;
   let working=before,selectionRequested=false,renderDispatched=false,ui,artifact,after,error;
   const unchanged=async expected=>{try{requestSignal()?.throwIfAborted();if(hashPlan(await read())!==hashPlan(expected))throw Error('MIDI export source changed');if(host.recheckDestination)await host.recheckDestination(destination,{signal:requestSignal()});else if(hashPlan(await host.destination(args.path,expected,{signal:requestSignal()}))!==hashPlan(destination))throw Error('MIDI export destination changed');}catch(failure){failure.saveRequested=false;throw failure;}};
   const selected=async()=>{const s=await bridge.request('get_selection_context',{});if(s.selectedTrack?.id!==params.trackId||s.detailClip?.trackId!==params.trackId||s.detailClip.clipId!==params.clipId)throw Object.assign(Error('selected MIDI export clip changed'),{saveRequested:false});};
@@ -109,7 +114,7 @@ export class MacMidiExportHost{
     try{
       owner=await this.owner(source);const document=await this.call(nativeScript,{...owner,source,action:'document'},signal);
       if(hashPlan(document)!==hashPlan(destination.document))throw Object.assign(Error('MIDI export Set window changed'),{saveRequested:false});
-      const focus=JSON.parse((await this.execute('/usr/bin/osascript',['-l','JavaScript',focusScript,JSON.stringify({...owner,windowId:document.mainWindowId})],{timeout:10000,maxBuffer:65536,signal})).stdout);if(!focus.focused)throw Object.assign(Error('Live focus did not verify'),{saveRequested:false});
+      const focus=JSON.parse((await this.execute('/usr/bin/osascript',['-l','JavaScript',focusScript,JSON.stringify({...owner,windowId:document.mainWindowId})],{timeout:10000,maxBuffer:65536,signal})).stdout);if(!focus.focused)throw Object.assign(Error('Live window is not on screen'),{saveRequested:false});
       const view=await this.call(nativeScript,{...owner,source,action:'inspect'},signal);await beforeExport();
       preparationDispatched=true;const opened=await this.call(nativeScript,{...owner,source,action:'open',expected:view},signal);openedPanel=true;
       prepared=await this.call(saveScript,{...owner,action:'adoptMidiExport',windowId:opened.saveWindowId,parent:destination.parent.path},signal);

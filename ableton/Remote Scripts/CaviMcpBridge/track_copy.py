@@ -3,13 +3,13 @@ import copy
 import re
 import uuid
 try:
-    from .bridge import _track_state_snapshot,_device_chain_snapshot,_undo_step,_set_fingerprint,_scene_record,_track_record
+    from .live_helpers import _track_state_snapshot, _device_chain_snapshot, _undo_step, _set_fingerprint, _scene_record, _track_record
     from .track_grouping import _material,_budget,_controls,_parent,_ancestors,_global,_sidechain_controls,_auxiliary_routing,_hash
     from .track_volume import volume_record
     from .track_send import send_record
     from .midi_note_removal import _flag
 except ImportError:
-    from bridge import _track_state_snapshot,_device_chain_snapshot,_undo_step,_set_fingerprint,_scene_record,_track_record
+    from live_helpers import _track_state_snapshot, _device_chain_snapshot, _undo_step, _set_fingerprint, _scene_record, _track_record
     from track_grouping import _material,_budget,_controls,_parent,_ancestors,_global,_sidechain_controls,_auxiliary_routing,_hash
     from track_volume import volume_record
     from track_send import send_record
@@ -231,3 +231,7 @@ def complete(song,operation,version):
 
 
 def duplicate(song,params,version):return _observe(song,begin(song,params,version),version+1)[0]
+
+# Bridge dispatch for this domain.
+def dispatch(song, request, method, params, state_version, application, fingerprint):
+    return context(song,params,state_version) if method == "get_track_copy_context" else duplicate(song,params,state_version)

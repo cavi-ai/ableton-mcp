@@ -4,6 +4,9 @@ import { mkdtemp, mkdir, writeFile, rm, realpath, symlink } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MacLiveSetHost } from "../src/live-set-host.mjs";
+import { createConfiguredService } from "../src/runtime.mjs";
+
+const focusing = args => args[2].endsWith("/live-app-focus.js");
 
 test("open resolves an existing Live Set and targets the bridge's exact app bundle", async () => {
   const directory = await mkdtemp(join(tmpdir(), "cavi-live-set-"));
@@ -23,15 +26,20 @@ test("open resolves an existing Live Set and targets the bridge's exact app bund
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test("save targets only foreground Ableton and rejects unsupported hosts", async () => {
-  const calls = [];
-  const host = new MacLiveSetHost({ platform: "darwin", run: async (...args) => { calls.push(args); } });
-  await host.save("/Applications/Ableton Live 12 Suite.app");
-  assert.equal(calls[0][0], "/usr/bin/open");
-  assert.deepEqual(calls[0][1], ["-a", "/Applications/Ableton Live 12 Suite.app"]);
-  assert.equal(calls[1][0], "/usr/bin/osascript");
-  assert.match(calls[1][1][1], /com\.ableton\.live/);
-  assert.match(calls[1][1][1], /keystroke "s" using command down/);
+test("save presses Save Live Set without raising Live or typing", async t => {
+  const app = await saveAppFixture(t), calls = [];
+  const host = new MacLiveSetHost({ platform: "darwin", run: async (command, args) => {
+    calls.push([command, args]);
+    if (command === "/bin/ps") return { stdout: ` 42 ${app}/Contents/MacOS/Live\n` };
+    return { stdout: "" };
+  } });
+  await host.save(app);
+  assert.ok(!calls.some(([command]) => command === "/usr/bin/open"));
+  const script = calls.find(([command]) => command === "/usr/bin/osascript");
+  assert.equal(script[1][0], "-l");
+  assert.match(script[1][3], /Save Live Set/);
+  assert.doesNotMatch(script[1][3], /keystroke|keyCode|activateWithOptions/);
+  assert.equal(JSON.parse(script[1][4]).pid, 42);
   await assert.rejects(() => new MacLiveSetHost({ platform: "win32" }).save("C:\\Live.exe"), /macOS only/);
 });
 
@@ -64,13 +72,25 @@ test("launch context verifies the configured app and observes Live processes wit
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test("cold opening passes the configured bridge socket through Launch Services", async () => {
+test("cold opening passes the configured bridge socket and limits through Launch Services", async t => {
   const calls = [];
-  const host = new MacLiveSetHost({ platform: "darwin", bridgeSocketPath: "/tmp/custom bridge.sock",
-    run: async (...args) => { calls.push(args); } });
+  const runtime = createConfiguredService({
+    ABLETON_MCP_BRIDGE_SOCKET: "/tmp/custom bridge.sock",
+    ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES: "2097152",
+    ABLETON_MCP_BRIDGE_MAX_CLIENTS: "3",
+    ABLETON_MCP_BRIDGE_DRAIN_BUDGET: "5"
+  });
+  t.after(runtime.close);
+  const { bridge, liveSetHost: host } = runtime.service;
+  host.platform = "darwin";
+  host.run = async (...args) => { calls.push(args); };
+  assert.equal(bridge.maxBytes, 2097152);
   await host.open("/Applications/Live.app", "/tmp/Song.als", { launch: true });
-  assert.deepEqual(calls[0], ["/usr/bin/open", ["-n", "-a", "/Applications/Live.app", "--env",
-    "ABLETON_MCP_BRIDGE_SOCKET=/tmp/custom bridge.sock", "/tmp/Song.als"]]);
+  assert.deepEqual(calls[0], ["/usr/bin/open", ["-n", "-a", "/Applications/Live.app",
+    "--env", "ABLETON_MCP_BRIDGE_SOCKET=/tmp/custom bridge.sock",
+    "--env", "ABLETON_MCP_BRIDGE_MAX_FRAME_BYTES=2097152",
+    "--env", "ABLETON_MCP_BRIDGE_MAX_CLIENTS=3",
+    "--env", "ABLETON_MCP_BRIDGE_DRAIN_BUDGET=5", "/tmp/Song.als"]]);
 });
 
 
@@ -128,12 +148,13 @@ test("Save As guards the exact process and binds the prepared window before pres
   const host = new MacLiveSetHost({ platform: "darwin", run: async (command, args) => {
     calls.push([command, args]);
     if(command!=="/usr/bin/osascript")return {stdout:""};
+    if(focusing(args))return {stdout:JSON.stringify({focused:true})};
     return { stdout: JSON.stringify(JSON.parse(args.at(-1)).action==="prepare" ? { prepared: true, windowId: 123, purpose: "Save Live Set As:", panelState:{name:"Original.als",folder:"work"} } : JSON.parse(args.at(-1)).action==="cancel" ? {cancelled:true,savePressed:false,windowId:123} : {savePressed:true}) };
   } });
   host.runningProcesses = async () => [{ pid: 42, path: app + "/Contents/MacOS/Live" }];
   const destination = { name: "It's a $song.als", parent: { path: "/tmp" }, path: "/tmp/It's a $song.als" };
   await host.saveAs(app, destination, { beforeSave: async () => { calls.push(["revalidate"]); } });
-  const scriptCalls = calls.filter(([command]) => command === "/usr/bin/osascript");
+  const scriptCalls = calls.filter(([command, args]) => command === "/usr/bin/osascript" && !focusing(args));
   assert.deepEqual(scriptCalls.map(([,args]) => JSON.parse(args.at(-1)).action), ["prepare", "commit"]);
   assert.equal(JSON.parse(scriptCalls[0][1].at(-1)).name, destination.name);
   assert.equal(JSON.parse(scriptCalls[1][1].at(-1)).windowId, 123);
@@ -141,7 +162,7 @@ test("Save As guards the exact process and binds the prepared window before pres
   assert.ok(calls.findIndex(([command]) => command === "revalidate") > calls.indexOf(scriptCalls[0]));
   calls.length = 0;
   await assert.rejects(host.saveAs(app, destination, { beforeSave: async () => { throw Error("Set changed"); } }), /Set changed/);
-  assert.equal(calls.filter(([command]) => command === "/usr/bin/osascript").length, 2);
+  assert.equal(calls.filter(([command, args]) => command === "/usr/bin/osascript" && !focusing(args)).length, 2);
   host.runningProcesses = async () => [{ pid: 43, path: "/Other.app/Contents/MacOS/Live" }];
   await assert.rejects(host.saveAs(app, destination), /exactly one/);
 });
@@ -151,26 +172,58 @@ test("Save As resolves a configured app symlink before comparison and dispatch",
   await symlink(app, alias);
   const host = new MacLiveSetHost({ platform: "darwin", run: async (command,args) => {
     calls.push([command,args]);if(command!=="/usr/bin/osascript")return {stdout:""};
+    if(focusing(args))return {stdout:JSON.stringify({focused:true})};
     return { stdout: JSON.stringify(JSON.parse(args.at(-1)).action==="prepare" ? { prepared: true, windowId: 123, purpose: "Save Live Set As:", panelState:{name:"Original.als",folder:"work"} } : JSON.parse(args.at(-1)).action==="cancel" ? {cancelled:true,savePressed:false,windowId:123} : {savePressed:true}) };
   } });
   host.runningProcesses = async () => [{ pid: 42, path: app + "/Contents/MacOS/Live" }];
   await host.saveAs(alias, { name: "Working.als", parent: { path: "/tmp" } }, { beforeSave: async () => {} });
-  assert.deepEqual(calls[0], ["/usr/bin/open", ["-a", app]]);
+  assert.ok(!calls.some(([command, args]) => command === "/usr/bin/osascript" && focusing(args)));
+  assert.deepEqual(calls.filter(([command, args]) => command === "/usr/bin/osascript").map(([, args]) => JSON.parse(args.at(-1)).action), ["prepare", "commit"]);
 });
 
 test("Save As preserves the native refusal reason instead of a truncated command line", async t => {
   const app = await saveAppFixture(t);
-  const host = new MacLiveSetHost({ platform: "darwin", run: async command => {
+  const host = new MacLiveSetHost({ platform: "darwin", run: async (command, args) => {
+    if (command === "/usr/bin/osascript" && focusing(args)) return { stdout: JSON.stringify({ focused: true }) };
     if (command === "/usr/bin/osascript") throw Object.assign(Error("long command"), { stderr: "execution error: existing Live dialog" });
   } });
   host.runningProcesses = async () => [{ pid: 42, path: app + "/Contents/MacOS/Live" }];
   await assert.rejects(host.saveAs(app, { parent: { path: "/tmp" }, name: "New.als" }, { beforeSave: async () => {} }), /existing Live dialog/);
 });
 
+test("Save As reports a refused preparation that closed its own panel",async t=>{
+  const app=await saveAppFixture(t),calls=[];
+  const host=new MacLiveSetHost({platform:"darwin",run:async(command,args)=>{
+    if(command!=="/usr/bin/osascript")return {stdout:""};
+    if(focusing(args))return {stdout:JSON.stringify({focused:true})};
+    calls.push(JSON.parse(args.at(-1)).action);
+    return {stdout:JSON.stringify({prepared:false,error:"Native Save window identity is unavailable or ambiguous",recovery:{status:"cancelled",savePressed:false}})};
+  }});
+  host.runningProcesses=async()=>[{pid:42,path:app+"/Contents/MacOS/Live"}];
+  await assert.rejects(host.saveAs(app,{name:"New.als",parent:{path:"/tmp/work"}},{beforeSave:async()=>{}}),error=>{
+    assert.match(error.message,/identity/);assert.deepEqual(error.saveAsRecovery,{status:"cancelled",savePressed:false});return true;
+  });
+  assert.deepEqual(calls,["prepare"]);
+});
+
+test("Save As commits the panel it bound without raising Live",async t=>{
+  const app=await saveAppFixture(t),sent=[];
+  const host=new MacLiveSetHost({platform:"darwin",run:async(command,args)=>{
+    if(command!=="/usr/bin/osascript"){sent.push(command);return {stdout:""};}
+    const input=JSON.parse(args.at(-1));
+    sent.push(input.action);
+    return {stdout:JSON.stringify(input.action==="prepare"?{prepared:true,windowId:123,purpose:"Save Live Set As:",panelState:{name:"Original.als",folder:"work"}}:{savePressed:true})};
+  }});
+  host.runningProcesses=async()=>[{pid:42,path:app+"/Contents/MacOS/Live"}];
+  await host.saveAs(app,{name:"New.als",parent:{path:"/tmp/work"}},{beforeSave:async()=>{}});
+  assert.deepEqual(sent,["prepare","commit"]);
+});
+
 test("Save As cancels its prepared panel after revalidation or cancellation failure",async t=>{
   const app=await saveAppFixture(t),controller=new AbortController(),calls=[];
   const host=new MacLiveSetHost({platform:"darwin",run:async(command,args,options)=>{
     if(command!=="/usr/bin/osascript")return {stdout:""};
+    if(focusing(args))return {stdout:JSON.stringify({focused:true})};
     const input=JSON.parse(args.at(-1));calls.push({input,signal:options.signal});
     return {stdout:JSON.stringify(input.action==="prepare"
       ?{prepared:true,windowId:123,purpose:"Save Live Set As:",panelState:{name:"Original.als",folder:"work"}}
@@ -191,6 +244,7 @@ test("Save As preserves revalidation errors when cleanup fails and leaves unknow
   for(const phase of ["revalidation","commit"]){
     const calls=[],host=new MacLiveSetHost({platform:"darwin",run:async(command,args)=>{
       if(command!=="/usr/bin/osascript")return {stdout:""};
+      if(focusing(args))return {stdout:JSON.stringify({focused:true})};
       const {action}=JSON.parse(args.at(-1));calls.push(action);
       if(action!=="prepare")throw Error(action==="cancel"?"panel replaced":"reply lost");
       return {stdout:JSON.stringify({prepared:true,windowId:123,purpose:"Save Live Set As:",panelState:{name:"Original.als",folder:"work"}})};
