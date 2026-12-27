@@ -35,9 +35,45 @@ In Live's preferences, select **CaviMcpBridge** as a Control Surface. Then check
 ableton-mcp doctor --json
 ```
 
+Continue when the JSON reports `"ok": true`. If it reports `"ok": false`, check
+`bridge.reason` and follow [troubleshooting](docs/ableton-mcp/source/pages/guides/troubleshooting.md).
+
 To update, run the same `npm install -g` command, then `ableton-mcp install`. Restart Live, run `ableton-mcp doctor --json`, and reconnect your MCP client so it discovers the new tools.
 
 To run from a source checkout instead, clone the repository, run `npm ci`, and use `npm run cli --` in place of `ableton-mcp`.
+
+## Understand the open Set
+
+Once `doctor` reports `"ok": true`, read the current Set.
+
+```bash
+ableton-mcp call get_live_state --args '{}' --json
+```
+
+Example fields from a Set stopped at 120 BPM:
+
+```json
+{
+  "stateVersion": 1,
+  "tempo": 120,
+  "isPlaying": false,
+  "isDirty": null
+}
+```
+
+The full response includes `bridgeVersion`, the version of the Remote Script
+running in Live. If `isDirty` is `null`, treat the Set's save state as unknown.
+
+For track context and the displayed clip's owner, run this read-only call.
+
+```bash
+ableton-mcp call get_session_orientation --args '{}' --json
+```
+
+Inspect more tracks or clips if the key is unclear. See
+[Set orientation](docs/ableton-mcp/source/pages/guides/session-orientation.md)
+for guidance, or [create a playable musical sketch](docs/ableton-mcp/source/pages/guides/musical-sketch.md)
+in a Set you can edit.
 
 ## Connect your assistant
 
