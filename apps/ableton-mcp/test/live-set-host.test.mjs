@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm, realpath, symlink } from "node:fs/promises";
+import fs, { mkdtemp, mkdir, writeFile, rm, realpath, symlink, unlink } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MacLiveSetHost } from "../src/live-set-host.mjs";
@@ -25,6 +26,27 @@ test("open resolves an existing Live Set and targets the bridge's exact app bund
       { message: "Live Set file is not available", code: "LIVE_SET_MISSING" });
     await assert.rejects(() => host.existingSet(join(directory, "Wrong.wav")), /\.als/);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test("fileInfo reports a Set removed after path resolution as temporarily missing", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "cavi-live-set-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, "Song.als");
+  await writeFile(path, "set");
+  const resolve = fs.realpath;
+  const intercept = t.mock.method(fs, "realpath", async target => {
+    const canonical = await resolve(target);
+    await unlink(canonical);
+    return canonical;
+  });
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(new MacLiveSetHost().fileInfo(path),
+      { message: "Live Set file is not available", code: "LIVE_SET_MISSING" });
+  } finally {
+    intercept.mock.restore();
+    syncBuiltinESMExports();
+  }
 });
 
 test("save presses Save Live Set without raising Live or typing", async t => {

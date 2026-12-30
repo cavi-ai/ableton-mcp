@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MacLiveSetHost } from "../src/live-set-host.mjs";
 import { ToolService } from "../src/tool-service.mjs";
 import { validateToolArguments, validateToolResult } from "../src/tool-validation.mjs";
 import { toolContracts } from "../src/tool-contracts.mjs";
@@ -115,6 +119,60 @@ test("save_live_set reports a Set file still missing at the save deadline instea
   const dry = await service.call("save_live_set", args);
   await assert.rejects(service.call("save_live_set", { ...args, dryRun: false,
     confirmationToken: dry.confirmation.token, planHash: dry.confirmation.planHash }), /Live Set file is not available/);
+});
+
+async function saveReplacementFixture(t) {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), "cavi-set-replacement-")));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await mkdir(join(directory, "Ableton Project Info"));
+  const filePath = join(directory, "Song.als"), movedPath = join(directory, "Writing.als");
+  await writeFile(filePath, "set");
+  const live = { stateVersion: 4, setFingerprint: "current", filePath, scriptDirectory };
+  const host = new MacLiveSetHost({ platform: "darwin" });
+  const executeSave = async audioExportHost => {
+    const service = new ToolService({ bridge: { request: async () => live }, liveSetHost: host, audioExportHost });
+    const args = { expectedStateVersion: live.stateVersion, expectedSetFingerprint: live.setFingerprint };
+    const dry = await service.call("save_live_set", args);
+    const execute = { ...args, dryRun: false, confirmationToken: dry.confirmation.token, planHash: dry.confirmation.planHash };
+    return validateToolResult("save_live_set", await service.call("save_live_set", execute), execute);
+  };
+  return { filePath, host, executeSave, remove: () => rename(filePath, movedPath), restore: () => rename(movedPath, filePath) };
+}
+
+test("save_live_set refreshes native menu evidence if the file disappears during verification", async t => {
+  const { filePath, host, executeSave, remove, restore } = await saveReplacementFixture(t);
+  let observations = 0;
+  host.save = async () => {};
+  host.observeSaveState = async () => {
+    if (++observations === 1) await remove();
+    return { status: "clean", path: filePath };
+  };
+  const result = await executeSave({ nativeDialogs: async () => { await restore(); return { dialogs: [] }; } });
+  assert.equal(observations, 2);
+  assert.equal(result.saved, true);
+  assert.deepEqual(result.verification, { basis: "native-save-menu", fileWriteObserved: false });
+});
+
+test("save_live_set retains a cancelled prompt while the file is temporarily missing", async t => {
+  const { host, executeSave, remove, restore } = await saveReplacementFixture(t);
+  let afterSave = false, reads = 0, cancellations = 0;
+  const fileInfo = host.fileInfo.bind(host);
+  host.fileInfo = async path => {
+    if (afterSave && ++reads === 3) await restore();
+    return fileInfo(path);
+  };
+  host.save = async () => { await remove(); afterSave = true; };
+  const prompt = { identity: "saveOlderVersion", windowId: null, title: "Save Live Set", sheetCount: 0,
+    texts: ["Save as a new Set"], buttons: ["Cancel", "Save As..."] };
+  const result = await executeSave({
+    nativeDialogs: async () => ({ dialogs: [prompt] }),
+    cancelNativeDialogs: async () => { cancellations++; return { cancelled: true, blocked: false }; },
+  });
+  assert.equal(cancellations, 1);
+  assert.equal(result.saved, false);
+  assert.equal(result.saveAsRequired, true);
+  assert.equal(result.savePrompt.cancelled, true);
+  assert.deepEqual(result.verification, { basis: "unverified", fileWriteObserved: false });
 });
 
 test("save_live_set reports a pending dialog instead of claiming an unchanged file was saved", async () => {
