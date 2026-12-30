@@ -81,6 +81,42 @@ test("save_live_set confirms the named current Set and proves an on-disk write",
   assert.equal(saves, 1);
 });
 
+test("save_live_set waits out the moment Live's save replaces the Set file and proves the write", async () => {
+  const live = { stateVersion: 4, setFingerprint: "current", filePath: "/tmp/Song.als", scriptDirectory };
+  const missing = () => Object.assign(new Error("Live Set file is not available"), { code: "LIVE_SET_MISSING" });
+  let file = { path: "/tmp/Song.als", size: 1000, mtimeMs: 100 };
+  const reads = [];
+  const host = { appPathFor: () => "/Applications/Ableton Live 12 Suite.app", projectFor: async () => ({ path: "/tmp" }),
+    fileInfo: async () => { reads.push(file); if (!file) throw missing(); return file; },
+    // Live writes the Set beside the old file and renames it over: the path is gone for a moment
+    save: async () => { file = null; setTimeout(() => { file = { path: "/tmp/Song.als", size: 1200, mtimeMs: 300 }; }, 300); } };
+  const service = new ToolService({ bridge: { request: async () => live }, liveSetHost: host, liveSetSaveTimeoutMs: 5000 });
+  const args = { expectedStateVersion: 4, expectedSetFingerprint: "current" };
+  const dry = await service.call("save_live_set", args);
+  const result = await service.call("save_live_set", { ...args, dryRun: false,
+    confirmationToken: dry.confirmation.token, planHash: dry.confirmation.planHash });
+  assert.equal(result.saved, true);
+  assert.deepEqual(result.verification, { basis: "file-change", fileWriteObserved: true });
+  assert.equal(result.after.mtimeMs, 300);
+  assert.ok(reads.includes(null), "the poll read the Set while its file was gone");
+});
+
+test("save_live_set reports a Set file still missing at the save deadline instead of claiming a save", async () => {
+  const live = { stateVersion: 4, setFingerprint: "current", filePath: "/tmp/Song.als", scriptDirectory, isDirty: false };
+  let file = { path: "/tmp/Song.als", size: 1000, mtimeMs: 100 };
+  const host = { appPathFor: () => "/Applications/Ableton Live 12 Suite.app", projectFor: async () => ({ path: "/tmp" }),
+    fileInfo: async () => {
+      if (!file) throw Object.assign(new Error("Live Set file is not available"), { code: "LIVE_SET_MISSING" });
+      return file;
+    },
+    save: async () => { file = null; } };
+  const service = new ToolService({ bridge: { request: async () => live }, liveSetHost: host, liveSetSaveTimeoutMs: 0 });
+  const args = { expectedStateVersion: 4, expectedSetFingerprint: "current" };
+  const dry = await service.call("save_live_set", args);
+  await assert.rejects(service.call("save_live_set", { ...args, dryRun: false,
+    confirmationToken: dry.confirmation.token, planHash: dry.confirmation.planHash }), /Live Set file is not available/);
+});
+
 test("save_live_set reports a pending dialog instead of claiming an unchanged file was saved", async () => {
   const live = { stateVersion: 4, setFingerprint: "current", filePath: "/tmp/Song.als", scriptDirectory };
   const host = { appPathFor: () => "/Applications/Ableton Live 12 Suite.app",

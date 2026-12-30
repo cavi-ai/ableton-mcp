@@ -21,7 +21,8 @@ test("open resolves an existing Live Set and targets the bridge's exact app bund
     assert.equal(await host.existingSet(path), canonical);
     await host.open(appPath, canonical);
     assert.deepEqual(calls, [["/usr/bin/open", ["-a", appPath, canonical]]]);
-    await assert.rejects(() => host.existingSet(join(directory, "Missing.als")), /not available/);
+    await assert.rejects(() => host.existingSet(join(directory, "Missing.als")),
+      { message: "Live Set file is not available", code: "LIVE_SET_MISSING" });
     await assert.rejects(() => host.existingSet(join(directory, "Wrong.wav")), /\.als/);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

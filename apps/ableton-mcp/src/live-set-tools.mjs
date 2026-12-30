@@ -161,27 +161,33 @@ async function saveLiveSet(ctx, args) {
   }
   let after = currentFile;
   let observed = null;
-  let menuClean = false, menuChecked = false, settled = null;
+  let menuClean = false, menuChecked = false, settled = null, missing = false;
   const deadline = Date.now() + ctx.liveSetSaveTimeoutMs;
   do {
     requestSignal()?.throwIfAborted();
-    after = await ctx.liveSetHost.fileInfo(file.path);
+    // Live replaces the Set file while it saves, so a read can find no file until its write lands.
+    try { after = await ctx.liveSetHost.fileInfo(file.path); missing = false; }
+    catch (error) { if (error.code !== "LIVE_SET_MISSING") throw error; missing = true; }
     try { observed = await ctx.bridge.request("get_live_state", {}); }
     catch { requestSignal()?.throwIfAborted(); /* Preserve unverified status. */ }
-    const clean = observed?.filePath === file.path && observed.isDirty === false;
-    if (after.mtimeMs !== file.mtimeMs || after.size !== file.size || clean) break;
-    if (!menuChecked && menuEligible(observed) && ctx.liveSetHost.observeSaveState) {
-      menuChecked = true;
-      const live = await nativeCleanState(ctx, appPath, file.path);
-      if (live) observed = live;
-      menuClean = menuEligible(live);
-      if (menuClean) { after = await ctx.liveSetHost.fileInfo(file.path);break; }
+    if (!missing) {
+      const clean = observed?.filePath === file.path && observed.isDirty === false;
+      if (after.mtimeMs !== file.mtimeMs || after.size !== file.size || clean) break;
+      if (!menuChecked && menuEligible(observed) && ctx.liveSetHost.observeSaveState) {
+        menuChecked = true;
+        const live = await nativeCleanState(ctx, appPath, file.path);
+        if (live) observed = live;
+        menuClean = menuEligible(live);
+        if (menuClean) { after = await ctx.liveSetHost.fileInfo(file.path);break; }
+      }
     }
     settled = await settleSavePrompt(ctx);
     if (settled) break;
     if (Date.now() >= deadline) break;
     await new Promise(resolve => setTimeout(resolve, 250));
   } while (true);
+  // A file still gone at the deadline fails the save with the host's error rather than passing on bridge state.
+  if (missing) after = await ctx.liveSetHost.fileInfo(file.path);
   const fileWriteObserved = after.mtimeMs !== file.mtimeMs || after.size !== file.size;
   const bridgeClean = observed?.filePath === file.path && observed.isDirty === false;
   const saved = fileWriteObserved || bridgeClean || menuClean;

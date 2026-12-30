@@ -50,7 +50,10 @@ export class MacLiveSetHost {
       throw new Error("Live Set path must be an absolute .als file");
     let canonical;
     try { canonical = await realpath(path); }
-    catch (error) { if (error.code === "ENOENT") throw new Error("Live Set file is not available"); throw error; }
+    catch (error) {
+      if (error.code === "ENOENT") throw Object.assign(new Error("Live Set file is not available"), { code: "LIVE_SET_MISSING" });
+      throw error;
+    }
     if (!/\.als$/iu.test(canonical) || !(await stat(canonical)).isFile())
       throw new Error("Live Set path must resolve to a regular .als file");
     return canonical;
