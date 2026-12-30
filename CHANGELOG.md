@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Reliability
+
+- `save_live_set` keeps waiting while Live replaces the Set file during its save, instead of failing with "Live Set file is not available". A file still missing at the save deadline fails the save.
+
 ## 0.5.0
 
 ### Upgrade and session changes

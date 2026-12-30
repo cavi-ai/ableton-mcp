@@ -161,27 +161,40 @@ async function saveLiveSet(ctx, args) {
   }
   let after = currentFile;
   let observed = null;
-  let menuClean = false, menuChecked = false, settled = null;
+  let menuClean = false, menuChecked = false, settled = null, missingError = null;
   const deadline = Date.now() + ctx.liveSetSaveTimeoutMs;
   do {
     requestSignal()?.throwIfAborted();
-    after = await ctx.liveSetHost.fileInfo(file.path);
-    try { observed = await ctx.bridge.request("get_live_state", {}); }
-    catch { requestSignal()?.throwIfAborted(); /* Preserve unverified status. */ }
-    const clean = observed?.filePath === file.path && observed.isDirty === false;
-    if (after.mtimeMs !== file.mtimeMs || after.size !== file.size || clean) break;
-    if (!menuChecked && menuEligible(observed) && ctx.liveSetHost.observeSaveState) {
-      menuChecked = true;
-      const live = await nativeCleanState(ctx, appPath, file.path);
-      if (live) observed = live;
-      menuClean = menuEligible(live);
-      if (menuClean) { after = await ctx.liveSetHost.fileInfo(file.path);break; }
+    try {
+      after = await ctx.liveSetHost.fileInfo(file.path);
+      missingError = null;
+      if (settled) break;
+      try { observed = await ctx.bridge.request("get_live_state", {}); }
+      catch { requestSignal()?.throwIfAborted(); observed = null; }
+      const clean = observed?.filePath === file.path && observed.isDirty === false;
+      if (after.mtimeMs !== file.mtimeMs || after.size !== file.size || clean) break;
+      if (!menuChecked && menuEligible(observed) && ctx.liveSetHost.observeSaveState) {
+        menuChecked = true;
+        const live = await nativeCleanState(ctx, appPath, file.path);
+        if (live) observed = live;
+        if (menuEligible(live)) {
+          after = await ctx.liveSetHost.fileInfo(file.path);
+          menuClean = true;
+          break;
+        }
+      }
+    } catch (error) {
+      requestSignal()?.throwIfAborted();
+      if (error.code !== "LIVE_SET_MISSING") throw error;
+      missingError = error;
+      observed = null;
+      menuChecked = false;
     }
-    settled = await settleSavePrompt(ctx);
-    if (settled) break;
-    if (Date.now() >= deadline) break;
+    settled ??= await settleSavePrompt(ctx);
+    if ((settled && !missingError) || Date.now() >= deadline) break;
     await new Promise(resolve => setTimeout(resolve, 250));
   } while (true);
+  if (missingError) throw missingError;
   const fileWriteObserved = after.mtimeMs !== file.mtimeMs || after.size !== file.size;
   const bridgeClean = observed?.filePath === file.path && observed.isDirty === false;
   const saved = fileWriteObserved || bridgeClean || menuClean;

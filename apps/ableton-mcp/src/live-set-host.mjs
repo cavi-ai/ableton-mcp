@@ -46,20 +46,22 @@ export class MacLiveSetHost {
   }
 
   async existingSet(path) {
-    if (typeof path !== "string" || !isAbsolute(path) || !/\.als$/iu.test(path))
-      throw new Error("Live Set path must be an absolute .als file");
-    let canonical;
-    try { canonical = await realpath(path); }
-    catch (error) { if (error.code === "ENOENT") throw new Error("Live Set file is not available"); throw error; }
-    if (!/\.als$/iu.test(canonical) || !(await stat(canonical)).isFile())
-      throw new Error("Live Set path must resolve to a regular .als file");
-    return canonical;
+    return (await this.fileInfo(path)).path;
   }
 
   async fileInfo(path) {
-    const canonical = await this.existingSet(path);
-    const { size, mtimeMs } = await stat(canonical);
-    return { path: canonical, size, mtimeMs };
+    if (typeof path !== "string" || !isAbsolute(path) || !/\.als$/iu.test(path))
+      throw new Error("Live Set path must be an absolute .als file");
+    try {
+      const canonical = await realpath(path);
+      if (!/\.als$/iu.test(canonical)) throw new Error("Live Set path must resolve to a regular .als file");
+      const info = await stat(canonical);
+      if (!info.isFile()) throw new Error("Live Set path must resolve to a regular .als file");
+      return { path: canonical, size: info.size, mtimeMs: info.mtimeMs };
+    } catch (error) {
+      if (error.code === "ENOENT") throw Object.assign(new Error("Live Set file is not available"), { code: "LIVE_SET_MISSING" });
+      throw error;
+    }
   }
 
   async launchContext() {
